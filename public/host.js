@@ -123,6 +123,8 @@
   }
 
   const ask = (msg) => confirm(msg);
+  // an accidental tap mid-game would wipe everyone's progress, so ask twice once numbers have been called
+  const askTwice = (msg) => ask(msg) && (!S || !S.called.length || S.phase === 'finished' || ask('Are you really sure? The game is in progress and this cannot be undone.'));
   $('bStart').onclick = () => send({ t: 'start' });
   $('bPause').onclick = () => send({ t: S && S.phase === 'paused' ? 'resume' : 'pause' });
   $('bCall').onclick = () => send({ t: 'callNow' });
@@ -130,8 +132,8 @@
   $('bTarget').onclick = () => send({ t: 'setTarget', value: +$('tMin').value });
   $('bSec').onclick = () => send({ t: 'setInterval', value: +$('tSec').value });
   $('bFinish').onclick = () => { if (ask('End the game now?')) send({ t: 'finish' }); };
-  $('bRound').onclick = () => { if (ask('Start a new round? Everyone gets a fresh ticket and all numbers are cleared.')) send({ t: 'newRound' }); };
-  $('bReset').onclick = () => { if (ask('Reset EVERYTHING? All players will have to join again.')) send({ t: 'resetAll' }); };
+  $('bRound').onclick = () => { if (askTwice('Start a new round? Everyone gets a fresh ticket and all numbers are cleared.')) send({ t: 'newRound' }); };
+  $('bReset').onclick = () => { if (askTwice('Reset EVERYTHING? All players will have to join again.')) send({ t: 'resetAll' }); };
 
   // keep the host screen awake so spoken numbers never stop, and reconnect quickly after a signal drop
   let lock = null;

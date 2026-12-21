@@ -7,6 +7,8 @@ const WebSocket = require('ws');
 const { validTicket, check, makeTicket } = require('../lib');
 
 const N = Number(process.argv[2] || 300);
+// start from a clean slate: a leftover state file from an earlier run would be restored by the server and skew the counts
+require('fs').rmSync(require('path').join(__dirname, '.simdata'), { recursive: true, force: true });
 const PORT = 3199;
 const PIN = '4321';
 const URL = `ws://localhost:${PORT}`;

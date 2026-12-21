@@ -1,4 +1,4 @@
-﻿'use strict';
+'use strict';
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
@@ -7,7 +7,7 @@ const { WebSocketServer } = require('ws');
 const { PRIZES, rint, makeTicket, check, missing } = require('./lib');
 
 const PORT = process.env.PORT || 3000;
-let HOST_PIN = process.env.HOST_PIN ? String(process.env.HOST_PIN) : '';
+let HOST_PIN = process.env.HOST_PIN ? String(process.env.HOST_PIN).trim() : ''; // trim: a stray space or newline pasted into Render would lock the host out
 if (!HOST_PIN) {
   HOST_PIN = String(100000 + crypto.randomInt(900000));
   console.warn(`HOST_PIN is not set. A random PIN was generated for this run: ${HOST_PIN}  (set a HOST_PIN environment variable to choose your own)`);
@@ -87,12 +87,13 @@ load();
 // ---------- http ----------
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.json': 'application/json' };
 const server = http.createServer((req, res) => {
-  let url = decodeURIComponent((req.url || '/').split('?')[0]);
+  let url;
+  try { url = decodeURIComponent((req.url || '/').split('?')[0]); } catch { res.writeHead(400); return res.end(); } // malformed %-escapes must not hang the request
   if (url === '/health') { res.writeHead(200); return res.end('ok'); }
   if (url === '/') url = '/index.html';
   if (url === '/host') url = '/host.html';
   const file = path.normalize(path.join(PUBLIC_DIR, url));
-  if (!file.startsWith(PUBLIC_DIR)) { res.writeHead(403); return res.end(); }
+  if (file !== PUBLIC_DIR && !file.startsWith(PUBLIC_DIR + path.sep)) { res.writeHead(403); return res.end(); }
   fs.readFile(file, (err, buf) => {
     if (err) { res.writeHead(404, { 'Content-Type': 'text/plain' }); return res.end('Not found'); }
     const ext = path.extname(file);
@@ -199,7 +200,7 @@ function handleClaim(ws, msg) {
   if (S.phase === 'lobby') return reply(false, 'The game has not started yet.');
   if (S.phase === 'finished') return reply(false, 'The game is over. Thank you for playing!');
   const now = Date.now();
-  if (now - p.lastClaim < 2500) return reply(false, 'Please wait a momentâ€¦');
+  if (now - p.lastClaim < 2500) return reply(false, 'Please wait a moment…');
   p.lastClaim = now;
   if (prize.id === 'full2') {
     const f1 = S.prizes.find((x) => x.id === 'full1');
@@ -311,7 +312,7 @@ function hostCommand(ws, msg) {
   }
 }
 
-const pinFails = new Map(); // ip -> { n, reset }; limits PIN guessing (generous, as a whole venue may share one IP)
+const pinFails = new Map(); // ip -> { n, reset }; limits PIN guessing. Very generous (100 wrong tries per 10 min): a whole venue shares one IP, so a prankster must not be able to lock the real host out
 wss.on('connection', (ws, req) => {
   const xf = req.headers['x-forwarded-for'];
   ws.ip = (xf ? String(xf).split(',')[0].trim() : req.socket.remoteAddress) || '?';
@@ -371,7 +372,7 @@ wss.on('connection', (ws, req) => {
       case 'hostAuth': {
         const now = Date.now();
         const f = pinFails.get(ws.ip);
-        if (ws.pinTries >= 6 || (f && f.n >= 30 && now < f.reset)) { send(ws, { t: 'hostBad', locked: true }); return ws.close(); }
+        if (ws.pinTries >= 6 || (f && f.n >= 100 && now < f.reset)) { send(ws, { t: 'hostBad', locked: true }); return ws.close(); }
         const a = Buffer.from(String(msg.pin || ''));
         const b = Buffer.from(HOST_PIN);
         if (a.length === b.length && crypto.timingSafeEqual(a, b)) {

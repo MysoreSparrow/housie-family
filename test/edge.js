@@ -4,6 +4,8 @@ const { spawn } = require('child_process');
 const path = require('path');
 const WebSocket = require('ws');
 
+// start from a clean slate: a leftover state file from an earlier run would be restored by the server and skew the counts
+require('fs').rmSync(require('path').join(__dirname, '.edgedata'), { recursive: true, force: true });
 const PORT = 3198, PIN = '9876';
 const srv = spawn(process.execPath, [path.join(__dirname, '..', 'server.js')], {
   env: { ...process.env, PORT, HOST_PIN: PIN, HOUSIE_FAST: '1', DATA_DIR: path.join(__dirname, '.edgedata') }, stdio: ['ignore', 'ignore', 'inherit'],
