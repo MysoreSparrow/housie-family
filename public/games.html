@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f6f2e9">
+<title>Swarathmika's 1st Birthday – Games &amp; Fun</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Noto+Sans+Kannada:wght@500;700&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/games.css">
+</head>
+<body>
+<div id="hub">
+  <div class="zari"></div>
+  <header class="hubHead">
+    <p class="blessing">ಶ್ರೀ ಗಣೇಶಾಯ ನಮಃ</p>
+    <h1>Games &amp; Fun</h1>
+    <p class="occasion"><span>Swarathmika's</span> 1st Birthday<br>27 December</p>
+  </header>
+
+  <!-- step 1: say who you are (once; every game uses this name) -->
+  <form id="nameForm" class="joinCard" autocomplete="off">
+    <label for="hubName">Your name · ನಿಮ್ಮ ಹೆಸರು</label>
+    <input id="hubName" maxlength="20" placeholder="Type your name" autocomplete="given-name" autocapitalize="words" required>
+    <button class="btn" type="submit">Let's play!</button>
+    <p class="msg" id="nameMsg"></p>
+  </form>
+
+  <!-- step 2: pick a game -->
+  <section id="picker" class="hidden">
+    <p class="hello">Hello, <b id="who"></b>! <button type="button" id="changeName" class="linkBtn">Not you?</button></p>
+    <p class="pick">Choose a game · ಆಟ ಆಯ್ಕೆ ಮಾಡಿ</p>
+    <div id="grid" class="gameGrid"></div>
+  </section>
+  <p class="foot">Made with love for Swarathmika 💛</p>
+</div>
+<script src="/games.js"></script>
+</body>
+</html>

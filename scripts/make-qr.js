@@ -90,5 +90,34 @@ li .kn { font-size: 12pt; margin-top: 1mm; line-height: 1.5; }
 <p class="url">${url}</p>
 </div></body></html>`;
   fs.writeFileSync(path.join(out, 'guest-sheet.html'), sheet);
-  console.log('Created qr.png, qr-poster.html and guest-sheet.html for ' + url);
+  // ---- the Games & Fun hub (all birthday games live behind this one QR) ----
+  const gamesUrl = url.replace(/\/+$/, '') + '/games';
+  await QRCode.toFile(path.join(out, 'games-qr.png'), gamesUrl, opts);
+  const gDataUrl = await QRCode.toDataURL(gamesUrl, opts);
+  const gPoster = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Games &amp; Fun QR poster</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Noto+Sans+Kannada:wght@500;700&family=Nunito:wght@700;800&display=swap" rel="stylesheet">
+<style>
+@page { size: A4; margin: 0; }
+* { box-sizing: border-box; }
+body { margin: 0; background: #f6f2e9; font-family: 'Nunito', sans-serif; color: #22403a; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.page { width: 210mm; height: 297mm; margin: 0 auto; padding: 16mm; background: #f6f2e9; border-top: 3mm solid #e9ac3d; border-bottom: 3mm solid #e9ac3d; text-align: center; display: flex; flex-direction: column; justify-content: space-between; align-items: center; }
+.kn { font-family: 'Noto Sans Kannada', sans-serif; color: #2f7f73; font-size: 22pt; margin: 0; }
+h1 { font-family: 'Cormorant Garamond', serif; font-size: 80pt; line-height: 1; margin: 0; color: #236358; }
+.occ { font-family: 'Cormorant Garamond', serif; font-size: 30pt; font-weight: 700; margin: 4mm 0 0; line-height: 1.25; }
+.occ span { color: #a8445a; }
+.qr { background: #fff; padding: 8mm; border-radius: 8mm; border: 1.5mm solid #fbeccb; }
+.qr img { width: 112mm; height: 112mm; display: block; }
+.how { font-size: 20pt; font-weight: 800; line-height: 1.55; }
+.how b { color: #2f7f73; }
+.url { font-size: 13pt; color: #6f857e; word-break: break-all; }
+</style></head><body><div class="page">
+<div><p class="kn">ಶ್ರೀ ಗಣೇಶಾಯ ನಮಃ</p><h1>Games &amp; Fun</h1>
+<p class="occ"><span>Swarathmika's</span> 1st Birthday<br>27 December</p></div>
+<div class="qr"><img src="${gDataUrl}" alt="QR code"></div>
+<div><p class="how"><b>1.</b> Scan with your phone camera<br><b>2.</b> Type your name once<br><b>3.</b> Pick a game and play!</p>
+<p class="url">${gamesUrl}</p></div>
+</div></body></html>`;
+  fs.writeFileSync(path.join(out, 'games-poster.html'), gPoster);
+  console.log('Created qr.png, qr-poster.html and guest-sheet.html (Housie) for ' + url);
+  console.log('Created games-qr.png and games-poster.html (Games & Fun hub) for ' + gamesUrl);
 })();

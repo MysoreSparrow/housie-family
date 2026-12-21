@@ -15,7 +15,7 @@
 - [ ] After the rehearsal, tap **Reset everything** on the host page.
 
 ## 2–3 days before
-- [ ] Run `npm run qr -- https://your-address` and print `qr-poster.html` (1 large) and `guest-sheet.html` (one per table, plus spares). Scan the printed QR with a phone to prove it works.
+- [ ] Run `npm run qr -- https://your-address`. Share `games-qr.png` (the **Games & Fun** hub QR, address ends in `/games`) in the family WhatsApp group, and print `games-poster.html` for the entrance. Then print `qr-poster.html` (1 large) and `guest-sheet.html` (one per table, plus spares). Scan the printed QR with a phone to prove it works.
 - [ ] Put the host PIN somewhere safe (not on the poster).
 - [ ] Charge devices. Bring a power bank for the host phone and a charging cable.
 - [ ] Optional: send the link in the family WhatsApp group the day before so some people can try it at home.

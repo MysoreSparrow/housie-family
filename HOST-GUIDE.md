@@ -1,5 +1,8 @@
 # Host quick guide (keep this open on the day)
 
+## Backup plan if the host phone dies or its battery runs low
+Any second phone or laptop can open `/host` and enter the PIN, and it takes over instantly (the game runs on the server). Keep a charged power bank with the host phone and tell one helper the PIN in advance.
+
 ## Before guests arrive
 1. Open `<your address>/host` on your phone or laptop and enter the host PIN.
 2. Tick **Speak numbers on this device**, then turn the volume up. Connect to a speaker if you can.

@@ -92,6 +92,8 @@ const server = http.createServer((req, res) => {
   if (url === '/health') { res.writeHead(200); return res.end('ok'); }
   if (url === '/') url = '/index.html';
   if (url === '/host') url = '/host.html';
+  if (url === '/games') url = '/games.html'; // the birthday games hub
+  if (url === '/housie') url = '/index.html';
   const file = path.normalize(path.join(PUBLIC_DIR, url));
   if (file !== PUBLIC_DIR && !file.startsWith(PUBLIC_DIR + path.sep)) { res.writeHead(403); return res.end(); }
   fs.readFile(file, (err, buf) => {

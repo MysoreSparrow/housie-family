@@ -78,6 +78,11 @@ function client() {
     ok(late.last.claimResult && !late.last.claimResult.ok, `late joiner cannot claim ${prize} with numbers called before joining`);
   }
 
+  for (const [u, needle] of [['/games', 'Games &amp; Fun'], ['/housie', 'Get my ticket'], ['/games.js', 'GAMES']]) {
+    const body = await new Promise((res) => require('http').get(`http://localhost:${PORT}${u}`, (r) => { let b = ''; r.on('data', (d) => (b += d)); r.on('end', () => res(r.statusCode === 200 ? b : '')); }));
+    ok(body.includes(needle), `${u} is served`);
+  }
+
   ok(/still need \d+ more number/.test(late.last.claimResult.msg), 'a too-early claim says how many numbers are still needed');
 
   // host can see the guest list and remove someone

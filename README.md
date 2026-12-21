@@ -3,6 +3,11 @@
 Guests scan a QR code, type their name, get one ticket and play on their own phone.
 You run the game from a host page. No app install, no big screen needed.
 
+## Games & Fun hub (Swarathmika's 1st birthday, 27 Dec)
+- **`/games`** is the entrance for all birthday games: guests scan **one QR**, type their name **once**, then tap the icon of the game they want. Housie is the first icon; the name carries into it automatically.
+- To add a game, add one entry to the `GAMES` list at the top of `public/games.js` (icon, name, Kannada name, address, `status: 'live'`). Entries with `status: 'soon'` show as greyed "Coming soon" tiles.
+- `npm run qr -- https://your-address` now also writes `games-qr.png` and `games-poster.html` (the hub QR to share or print). The original Housie QR (`/`) keeps working.
+
 ## What it does
 - **Players (`/`)**: enter name, get a ticket, see the current number and every number called so far (pinned at the top), tap to mark, claim prizes with one tap. Optional auto-mark (with a "ready to claim" hint) and optional spoken numbers.
 - **Host (`/host`, PIN protected)**: start / pause, auto-call or call manually, set the game length (default 30 min), see winners and wrong claims, speak numbers aloud so the room hears them, new round, reset.
