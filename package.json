@@ -1,0 +1,17 @@
+{
+  "name": "housie-family",
+  "version": "1.0.0",
+  "description": "Housie (tambola) for a family celebration: players scan a QR code, enter a name and play on their phones.",
+  "main": "server.js",
+  "private": true,
+  "scripts": {
+    "start": "node server.js",
+    "qr": "node scripts/make-qr.js",
+    "test": "node test/sim.js 300"
+  },
+  "engines": { "node": ">=18" },
+  "dependencies": {
+    "qrcode": "^1.5.4",
+    "ws": "^8.18.0"
+  }
+}

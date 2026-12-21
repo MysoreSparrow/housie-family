@@ -1,0 +1,368 @@
+﻿'use strict';
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+const { WebSocketServer } = require('ws');
+const { PRIZES, rint, makeTicket, check } = require('./lib');
+
+const PORT = process.env.PORT || 3000;
+const HOST_PIN = String(process.env.HOST_PIN || '1234');
+const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
+const STATE_FILE = path.join(DATA_DIR, 'state.json');
+const PUBLIC_DIR = path.join(__dirname, 'public');
+const MAX_PLAYERS = 800;
+const FAST = process.env.HOUSIE_FAST === '1'; // test mode: allows very short intervals / holds
+const MIN_INTERVAL = FAST ? 0.05 : 6;
+const CLAIM_WINDOW_MS = FAST ? 150 : 4000; // other valid claims inside this window share the prize
+const HOLD_MS = FAST ? 200 : 12000; // pause auto-calling after a win so people can celebrate
+const EXPECTED_CALLS = 65; // typical numbers called before the 2nd full house with ~300 tickets
+const SECONDS_PER_PRIZE_PAUSE = 12;
+
+if (!process.env.HOST_PIN) console.warn('WARNING: HOST_PIN not set, using default "1234". Set a HOST_PIN environment variable!');
+
+// ---------- state ----------
+const freshPrizes = () => PRIZES.map((p) => ({ id: p.id, name: p.name, kn: p.kn, status: 'open', winners: [], closeAt: 0 }));
+const intervalFor = (min) => Math.max(MIN_INTERVAL, Math.min(60, Math.round((min * 60 - PRIZES.length * SECONDS_PER_PRIZE_PAUSE) / EXPECTED_CALLS)));
+
+let S;
+const players = new Map(); // token -> { token, name, ticket, lastClaim, sockets }
+function initState(keepSettings) {
+  const prev = S || {};
+  S = {
+    round: keepSettings ? (prev.round || 0) + 1 : 1,
+    phase: 'lobby', // lobby | running | paused | finished
+    called: [],
+    current: null,
+    prizes: freshPrizes(),
+    auto: keepSettings ? prev.auto : true,
+    targetMin: keepSettings ? prev.targetMin : 30,
+    intervalSec: keepSettings ? prev.intervalSec : intervalFor(30),
+    nextCallAt: 0,
+    startedAt: 0,
+    event: null,
+    seq: 0,
+    log: [],
+  };
+}
+initState(false);
+
+function load() {
+  try {
+    const d = JSON.parse(fs.readFileSync(STATE_FILE, 'utf8'));
+    if (d && d.S) {
+      S = d.S;
+      if (S.phase === 'running') S.phase = 'paused';
+      S.nextCallAt = 0;
+      for (const p of d.players || []) players.set(p.token, { ...p, lastClaim: 0, sockets: 0 });
+      console.log(`Restored game: round ${S.round}, ${players.size} players, ${S.called.length} numbers called`);
+    }
+  } catch (e) { /* first run */ }
+}
+let saveTimer = null;
+function save() {
+  if (saveTimer) return;
+  saveTimer = setTimeout(() => {
+    saveTimer = null;
+    try {
+      fs.mkdirSync(DATA_DIR, { recursive: true });
+      const data = { S, players: [...players.values()].map((p) => ({ token: p.token, name: p.name, ticket: p.ticket })) };
+      fs.writeFileSync(STATE_FILE + '.tmp', JSON.stringify(data));
+      fs.renameSync(STATE_FILE + '.tmp', STATE_FILE);
+    } catch (e) { console.error('save failed', e.message); }
+  }, 1500);
+}
+load();
+
+// ---------- http ----------
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.json': 'application/json' };
+const server = http.createServer((req, res) => {
+  let url = decodeURIComponent((req.url || '/').split('?')[0]);
+  if (url === '/health') { res.writeHead(200); return res.end('ok'); }
+  if (url === '/') url = '/index.html';
+  if (url === '/host') url = '/host.html';
+  const file = path.normalize(path.join(PUBLIC_DIR, url));
+  if (!file.startsWith(PUBLIC_DIR)) { res.writeHead(403); return res.end(); }
+  fs.readFile(file, (err, buf) => {
+    if (err) { res.writeHead(404, { 'Content-Type': 'text/plain' }); return res.end('Not found'); }
+    const ext = path.extname(file);
+    res.writeHead(200, { 'Content-Type': MIME[ext] || 'application/octet-stream', 'Cache-Control': ext === '.html' ? 'no-cache' : 'public, max-age=300' });
+    res.end(buf);
+  });
+});
+
+// ---------- websocket ----------
+const wss = new WebSocketServer({ server, maxPayload: 4096, perMessageDeflate: false });
+const send = (ws, obj) => { if (ws.readyState === 1) ws.send(JSON.stringify(obj)); };
+function broadcast(obj) {
+  const s = JSON.stringify(obj);
+  for (const ws of wss.clients) if (ws.readyState === 1) ws.send(s);
+}
+
+function publicState() {
+  const now = Date.now();
+  return {
+    t: 'state',
+    round: S.round,
+    phase: S.phase,
+    called: S.called,
+    current: S.current,
+    auto: S.auto,
+    intervalSec: S.intervalSec,
+    nextInMs: S.phase === 'running' && S.auto && S.nextCallAt ? Math.max(0, S.nextCallAt - now) : null,
+    prizes: S.prizes.map((p) => ({ id: p.id, name: p.name, kn: p.kn, won: p.status === 'won', open: p.status === 'open' || now < p.closeAt, winners: p.winners.map((w) => w.name) })),
+    event: S.event,
+  };
+}
+function hostInfo() {
+  let online = 0;
+  for (const p of players.values()) if (p.sockets > 0) online++;
+  return { t: 'host', players: players.size, online, log: S.log.slice(-40), targetMin: S.targetMin, expectedCalls: EXPECTED_CALLS, holdSec: HOLD_MS / 1000 };
+}
+let hostDirty = false;
+function pushState() { broadcast(publicState()); hostDirty = true; save(); }
+setInterval(() => {
+  if (!hostDirty) return;
+  hostDirty = false;
+  const s = JSON.stringify(hostInfo());
+  for (const ws of wss.clients) if (ws.isHost && ws.readyState === 1) ws.send(s);
+}, 1500);
+
+// ---------- game engine ----------
+let timer = null;
+function schedule(ms) {
+  clearTimeout(timer);
+  timer = null;
+  if (S.phase !== 'running' || !S.auto || S.called.length >= 90) { S.nextCallAt = 0; return; }
+  S.nextCallAt = Date.now() + ms;
+  timer = setTimeout(callNumber, ms);
+}
+function callNumber() {
+  if (S.phase !== 'running' && S.phase !== 'paused') return false;
+  const left = [];
+  for (let n = 1; n <= 90; n++) if (!S.called.includes(n)) left.push(n);
+  if (!left.length) return false;
+  const n = left[rint(left.length)];
+  S.called.push(n);
+  S.current = n;
+  schedule(S.intervalSec * 1000);
+  pushState();
+  return true;
+}
+function finish() {
+  if (S.phase === 'finished') return;
+  S.phase = 'finished';
+  clearTimeout(timer);
+  S.nextCallAt = 0;
+  S.event = { seq: ++S.seq, kind: 'end' };
+  pushState();
+}
+function addLog(text, ok) { S.log.push({ at: Date.now(), text, ok }); if (S.log.length > 100) S.log.shift(); hostDirty = true; }
+
+function sanitizeName(raw) {
+  return String(raw || '').replace(/[\u0000-\u001f<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 20);
+}
+function uniqueName(name, token) {
+  const taken = (n) => [...players.values()].some((p) => p.token !== token && p.name.toLowerCase() === n.toLowerCase());
+  if (!taken(name)) return name;
+  for (let i = 2; i < 1000; i++) { const n = `${name} ${i}`; if (!taken(n)) return n; }
+  return name;
+}
+
+function welcome(ws, p) {
+  ws.token = p.token;
+  send(ws, { t: 'welcome', token: p.token, name: p.name, ticket: p.ticket, round: S.round });
+  send(ws, publicState());
+}
+
+function handleClaim(ws, msg) {
+  const p = players.get(ws.token);
+  const reply = (ok, text) => send(ws, { t: 'claimResult', ok, msg: text, prize: msg.prize });
+  if (!p) return;
+  const prize = S.prizes.find((x) => x.id === msg.prize);
+  if (!prize) return;
+  if (S.phase === 'lobby') return reply(false, 'The game has not started yet.');
+  if (S.phase === 'finished') return reply(false, 'The game is over. Thank you for playing!');
+  const now = Date.now();
+  if (now - p.lastClaim < 2500) return reply(false, 'Please wait a momentâ€¦');
+  p.lastClaim = now;
+  if (prize.id === 'full2') {
+    const f1 = S.prizes.find((x) => x.id === 'full1');
+    if (f1.status === 'open') return reply(false, 'Please claim the first Full House first.');
+    if (f1.winners.some((w) => w.token === p.token)) return reply(false, 'You already won the first Full House.');
+  }
+  if (prize.winners.some((w) => w.token === p.token)) return reply(false, 'You have already won this prize!');
+  if (prize.status === 'won' && now > prize.closeAt) return reply(false, `Too late. ${prize.name} was won by ${prize.winners.map((w) => w.name).join(', ')}.`);
+  if (!check(prize.id, p.ticket, S.called)) {
+    addLog(`${p.name}: wrong claim for ${prize.name}`, false);
+    return reply(false, 'Not quite yet. Keep playing!');
+  }
+  if (prize.status === 'open') {
+    prize.status = 'won';
+    prize.closeAt = now + CLAIM_WINDOW_MS;
+    if (S.phase === 'running' && S.auto && S.nextCallAt) schedule(Math.max(S.nextCallAt - now, HOLD_MS));
+    setTimeout(() => {
+      pushState();
+      const f2 = S.prizes.find((x) => x.id === 'full2');
+      if (f2.status === 'won') finish();
+    }, CLAIM_WINDOW_MS + 60);
+  }
+  prize.winners.push({ token: p.token, name: p.name });
+  S.event = { seq: ++S.seq, kind: 'win', prize: prize.name, names: prize.winners.map((w) => w.name) };
+  addLog(`${p.name} won ${prize.name}`, true);
+  reply(true, `Congratulations! You won ${prize.name}!`);
+  pushState();
+}
+
+function hostCommand(ws, msg) {
+  switch (msg.t) {
+    case 'start':
+      if (S.phase !== 'lobby') return;
+      S.phase = 'running';
+      S.startedAt = Date.now();
+      schedule(4000);
+      pushState();
+      break;
+    case 'pause':
+      if (S.phase !== 'running') return;
+      S.phase = 'paused';
+      clearTimeout(timer);
+      S.nextCallAt = 0;
+      pushState();
+      break;
+    case 'resume':
+      if (S.phase !== 'paused') return;
+      S.phase = 'running';
+      schedule(3000);
+      pushState();
+      break;
+    case 'callNow':
+      callNumber();
+      break;
+    case 'setAuto':
+      S.auto = !!msg.value;
+      if (S.phase === 'running') schedule(S.auto ? S.intervalSec * 1000 : 0);
+      pushState();
+      break;
+    case 'setInterval': {
+      const v = Number(msg.value);
+      if (!(v >= MIN_INTERVAL && v <= 90)) return;
+      S.intervalSec = v;
+      if (S.phase === 'running') schedule(v * 1000);
+      pushState();
+      break;
+    }
+    case 'setTarget': {
+      const m = Number(msg.value);
+      if (!(m >= 10 && m <= 90)) return;
+      S.targetMin = m;
+      S.intervalSec = intervalFor(m);
+      if (S.phase === 'running') schedule(S.intervalSec * 1000);
+      pushState();
+      break;
+    }
+    case 'finish':
+      finish();
+      break;
+    case 'newRound': {
+      clearTimeout(timer);
+      initState(true);
+      for (const p of players.values()) p.ticket = makeTicket();
+      for (const c of wss.clients) if (c.token && players.has(c.token)) welcome(c, players.get(c.token));
+      pushState();
+      break;
+    }
+    case 'resetAll': {
+      clearTimeout(timer);
+      initState(false);
+      players.clear();
+      for (const c of wss.clients) if (!c.isHost) { c.token = null; send(c, { t: 'needJoin' }); }
+      pushState();
+      break;
+    }
+    default: return;
+  }
+}
+
+wss.on('connection', (ws) => {
+  ws.isAlive = true;
+  ws.isHost = false;
+  ws.token = null;
+  ws.pinTries = 0;
+  ws.on('pong', () => { ws.isAlive = true; });
+  ws.on('message', (raw) => {
+    let msg;
+    try { msg = JSON.parse(raw); } catch { return; }
+    if (!msg || typeof msg.t !== 'string') return;
+    switch (msg.t) {
+      case 'join': {
+        const name = sanitizeName(msg.name);
+        if (!name) return send(ws, { t: 'joinError', msg: 'Please enter your name.' });
+        if (typeof msg.token === 'string' && players.has(msg.token)) { // same person re-joining
+          const p = players.get(msg.token);
+          ws.token = p.token;
+          p.sockets++;
+          ws.counted = true;
+          hostDirty = true;
+          return welcome(ws, p);
+        }
+        if (players.size >= MAX_PLAYERS) return send(ws, { t: 'joinError', msg: 'Sorry, the game is full.' });
+        const token = crypto.randomBytes(12).toString('hex');
+        const p = { token, name: uniqueName(name, token), ticket: makeTicket(), lastClaim: 0, sockets: 1 };
+        players.set(token, p);
+        ws.counted = true;
+        hostDirty = true;
+        save();
+        return welcome(ws, p);
+      }
+      case 'resume': {
+        const p = typeof msg.token === 'string' && players.get(msg.token);
+        if (!p) return send(ws, { t: 'needJoin' });
+        p.sockets++;
+        ws.counted = true;
+        hostDirty = true;
+        return welcome(ws, p);
+      }
+      case 'claim':
+        if (ws.token) handleClaim(ws, msg);
+        return;
+      case 'hostAuth': {
+        if (ws.pinTries >= 6) return ws.close();
+        const a = Buffer.from(String(msg.pin || ''));
+        const b = Buffer.from(HOST_PIN);
+        if (a.length === b.length && crypto.timingSafeEqual(a, b)) {
+          ws.isHost = true;
+          send(ws, { t: 'hostOk' });
+          send(ws, publicState());
+          send(ws, hostInfo());
+        } else {
+          ws.pinTries++;
+          send(ws, { t: 'hostBad' });
+        }
+        return;
+      }
+      default:
+        if (ws.isHost) hostCommand(ws, msg);
+    }
+  });
+  ws.on('close', () => {
+    if (ws.counted && ws.token) {
+      const p = players.get(ws.token);
+      if (p && p.sockets > 0) p.sockets--;
+      hostDirty = true;
+    }
+  });
+  ws.on('error', () => {});
+  send(ws, { t: 'hello' });
+});
+
+setInterval(() => {
+  for (const ws of wss.clients) {
+    if (!ws.isAlive) { ws.terminate(); continue; }
+    ws.isAlive = false;
+    try { ws.ping(); } catch { /* ignore */ }
+  }
+}, 30000);
+
+server.listen(PORT, () => console.log(`Housie server running on http://localhost:${PORT}  (host page: /host)`));
+

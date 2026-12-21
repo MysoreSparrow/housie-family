@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#f6f2e9">
+<title>Housie Host</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Noto+Sans+Kannada:wght@500;700&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<div class="zari"></div>
+
+<section id="login" class="hostWrap" style="max-width:420px;padding-top:40px">
+  <div class="hero"><p class="blessing">ಶ್ರೀ ಗಣೇಶಾಯ ನಮಃ</p><h1 style="font-size:48px">Host</h1></div>
+  <form id="pinForm" class="joinCard">
+    <label for="pin">Host PIN</label>
+    <input id="pin" type="password" inputmode="numeric" autocomplete="off" placeholder="Enter PIN">
+    <button class="btn" type="submit">Open host controls</button>
+    <p class="msg" id="pinMsg"></p>
+  </form>
+</section>
+
+<section id="dash" class="hostWrap hidden">
+  <div class="hostGrid">
+
+    <div class="panel">
+      <h3>Current number</h3>
+      <div class="bigMedal">
+        <div class="medal" id="hMedal"><span id="hCur">–</span></div>
+        <div class="stat">
+          <div id="hPhase" style="font-family:var(--serif);font-size:24px;font-weight:700">Lobby</div>
+          <div><b id="hCount">0</b> / 90 called</div>
+          <div id="hNext"></div>
+          <div id="hEst"></div>
+        </div>
+      </div>
+      <div class="row">
+        <button class="btn green" id="bStart">Start game</button>
+        <button class="btn" id="bPause">Pause</button>
+        <button class="btn" id="bCall">Call next number now</button>
+      </div>
+      <label class="tog" style="margin-top:12px"><input type="checkbox" id="hSpeak"> Speak numbers on this device (the room hears it)</label>
+      <div class="field"><label><input type="checkbox" id="hAuto" checked style="width:18px;height:18px"> Auto-call numbers</label></div>
+    </div>
+
+    <div class="panel">
+      <h3>Game length</h3>
+      <div class="field">Target length <input type="number" id="tMin" min="10" max="90" value="30"> minutes <button class="btn small" id="bTarget">Apply</button></div>
+      <div class="field">Seconds between numbers <input type="number" id="tSec" min="6" max="90" value="25"> <button class="btn small" id="bSec">Apply</button></div>
+      <p class="stat" style="opacity:.8;margin-bottom:0">Calling pauses about 12 seconds after each prize so people can celebrate. A typical game is about 65 numbers.</p>
+    </div>
+
+    <div class="panel">
+      <h3>Players</h3>
+      <div class="stat"><b id="hPlayers">0</b> joined · <b id="hOnline">0</b> online now</div>
+      <div class="stat" style="margin-top:8px">Players join at:<br><b id="hLink" style="word-break:break-all"></b></div>
+    </div>
+
+    <div class="panel">
+      <h3>Prizes</h3>
+      <div id="hPrizes"></div>
+    </div>
+
+    <div class="panel">
+      <h3>Board</h3>
+      <div class="board hostBoard" id="hBoard"></div>
+    </div>
+
+    <div class="panel">
+      <h3>Claims &amp; winners</h3>
+      <div class="logList" id="hLog"></div>
+      <div class="dangerRow">
+        <button class="btn red" id="bRound">New round (new tickets)</button>
+        <button class="btn red" id="bReset">Reset everything</button>
+        <button class="btn" id="bFinish">End game now</button>
+      </div>
+    </div>
+
+  </div>
+</section>
+
+<script src="/host.js"></script>
+</body>
+</html>
+

@@ -1,0 +1,120 @@
+(() => {
+  'use strict';
+  const $ = (id) => document.getElementById(id);
+  let ws = null, S = null, H = null, stateAt = 0, authed = false, pin = sessionStorage.getItem('housie.pin') || '';
+  let lastLen = null, delay = 400;
+  const send = (o) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); };
+
+  function connect() {
+    ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}`);
+    ws.onopen = () => { delay = 400; if (pin) send({ t: 'hostAuth', pin }); };
+    ws.onmessage = (e) => handle(JSON.parse(e.data));
+    ws.onclose = () => { setTimeout(connect, delay); delay = Math.min(delay * 1.7, 5000); };
+  }
+  function handle(m) {
+    if (m.t === 'hostOk') {
+      authed = true; sessionStorage.setItem('housie.pin', pin);
+      $('login').classList.add('hidden'); $('dash').classList.remove('hidden');
+      $('hLink').textContent = location.origin;
+    } else if (m.t === 'hostBad') {
+      pin = ''; sessionStorage.removeItem('housie.pin');
+      $('pinMsg').textContent = 'Wrong PIN. Try again.';
+    } else if (m.t === 'state') {
+      S = m; stateAt = Date.now();
+      if (lastLen !== null && m.called.length === lastLen + 1 && $('hSpeak').checked) speak(m.current);
+      lastLen = m.called.length;
+      paint();
+    } else if (m.t === 'host') {
+      H = m; paintHost();
+    }
+  }
+
+  $('pinForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    pin = $('pin').value.trim(); $('pinMsg').textContent = '';
+    send({ t: 'hostAuth', pin });
+  });
+
+  function speak(n, raw) {
+    if (!('speechSynthesis' in window)) return;
+    const text = raw ? String(n) : (n < 10 ? `Number ${n}` : `${n}. ${String(n).split('').join(', ')}`);
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = 'en-IN'; u.rate = 0.85;
+    speechSynthesis.cancel(); speechSynthesis.speak(u);
+  }
+  $('hSpeak').addEventListener('change', (e) => { if (e.target.checked) speak('Voice is on', true); });
+
+  function paint() {
+    if (!S) return;
+    $('hCur').textContent = S.current || '–';
+    $('hPhase').textContent = { lobby: 'Waiting to start', running: 'Game running', paused: 'Paused', finished: 'Game over' }[S.phase];
+    $('hCount').textContent = S.called.length;
+    $('hAuto').checked = S.auto;
+    $('bStart').disabled = S.phase !== 'lobby';
+    $('bPause').textContent = S.phase === 'paused' ? 'Resume' : 'Pause';
+    $('bPause').disabled = S.phase !== 'running' && S.phase !== 'paused';
+    $('bCall').disabled = S.phase !== 'running' && S.phase !== 'paused';
+    $('bFinish').disabled = S.phase === 'finished';
+    if (document.activeElement !== $('tSec')) $('tSec').value = S.intervalSec;
+    const box = $('hPrizes'); box.innerHTML = '';
+    S.prizes.forEach((p) => {
+      const d = document.createElement('div'); d.className = 'hostPrize';
+      const a = document.createElement('span'); a.textContent = p.name;
+      const b = document.createElement('span'); b.textContent = p.winners.length ? '🏆 ' + p.winners.join(', ') : '–';
+      d.append(a, b); box.appendChild(d);
+    });
+    const g = $('hBoard'); g.innerHTML = '';
+    const called = new Set(S.called);
+    for (let n = 1; n <= 90; n++) {
+      const d = document.createElement('div');
+      d.className = 'bn' + (called.has(n) ? ' on' : '') + (S.current === n ? ' cur' : '');
+      d.textContent = n; g.appendChild(d);
+    }
+  }
+  function paintHost() {
+    $('hPlayers').textContent = H.players;
+    $('hOnline').textContent = H.online;
+    if (document.activeElement !== $('tMin')) $('tMin').value = H.targetMin;
+    const box = $('hLog'); box.innerHTML = '';
+    if (!H.log.length) box.textContent = 'No claims yet.';
+    H.log.slice().reverse().forEach((l) => {
+      const d = document.createElement('div'); d.className = l.ok ? 'ok' : 'no';
+      d.textContent = new Date(l.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + '  ' + (l.ok ? '🏆 ' : '✗ ') + l.text;
+      box.appendChild(d);
+    });
+  }
+  function tick() {
+    if (S) {
+      let t = '', e = '';
+      if (S.phase === 'running' && S.nextInMs !== null) {
+        const left = Math.max(0, Math.ceil((S.nextInMs - (Date.now() - stateAt)) / 1000));
+        t = `Next number in ${left}s`;
+      } else if (S.phase === 'running') t = 'Manual mode: tap "Call next number"';
+      $('hNext').textContent = t;
+      if ((S.phase === 'running' || S.phase === 'paused') && H) {
+        const remaining = Math.max(0, H.expectedCalls - S.called.length);
+        const unwon = S.prizes.filter((p) => !p.won).length;
+        const secs = remaining * S.intervalSec + unwon * H.holdSec;
+        const mins = Math.round(secs / 60);
+        e = remaining ? `Estimated finish: about ${mins} min from now` : 'Should finish any moment now';
+      }
+      $('hEst').textContent = e;
+    }
+    setTimeout(tick, 500);
+  }
+
+  const ask = (msg) => confirm(msg);
+  $('bStart').onclick = () => send({ t: 'start' });
+  $('bPause').onclick = () => send({ t: S && S.phase === 'paused' ? 'resume' : 'pause' });
+  $('bCall').onclick = () => send({ t: 'callNow' });
+  $('hAuto').onchange = (e) => send({ t: 'setAuto', value: e.target.checked });
+  $('bTarget').onclick = () => send({ t: 'setTarget', value: +$('tMin').value });
+  $('bSec').onclick = () => send({ t: 'setInterval', value: +$('tSec').value });
+  $('bFinish').onclick = () => { if (ask('End the game now?')) send({ t: 'finish' }); };
+  $('bRound').onclick = () => { if (ask('Start a new round? Everyone gets a fresh ticket and all numbers are cleared.')) send({ t: 'newRound' }); };
+  $('bReset').onclick = () => { if (ask('Reset EVERYTHING? All players will have to join again.')) send({ t: 'resetAll' }); };
+
+  connect();
+  tick();
+})();
+

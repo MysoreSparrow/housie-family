@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f6f2e9">
+<title>Housie – Shanti's 60th &amp; Swarathmika's 1st Birthday</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Noto+Sans+Kannada:wght@500;700&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+
+<div id="app">
+
+  <!-- ============ JOIN ============ -->
+  <section id="join" class="screen">
+    <div class="zari"></div>
+    <div class="hero">
+      <svg class="lotusIcon" viewBox="0 0 100 52" aria-hidden="true">
+        <g stroke="#2f7f73" stroke-width="1.8" fill="#fff" stroke-linejoin="round">
+          <path d="M50 48 C34 38 18 28 8 12 C26 14 40 26 50 48Z" transform="rotate(-8 50 48)"/>
+          <path d="M50 48 C66 38 82 28 92 12 C74 14 60 26 50 48Z" transform="rotate(8 50 48)"/>
+          <path d="M50 48 C36 38 26 22 28 4 C42 10 50 26 50 48Z"/>
+          <path d="M50 48 C64 38 74 22 72 4 C58 10 50 26 50 48Z"/>
+          <path d="M50 48 C41 36 41 18 50 2 C59 18 59 36 50 48Z" fill="#e4efea"/>
+        </g>
+        <ellipse cx="50" cy="49.5" rx="10" ry="2.2" fill="#e9ac3d"/>
+      </svg>
+      <p class="blessing">ಶ್ರೀ ಗಣೇಶಾಯ ನಮಃ</p>
+      <h1>Housie</h1>
+      <p class="occasion"><span>Shanti's</span> 60th Year<br>&amp; <span>Swarathmika's</span> 1st Birthday</p>
+    </div>
+
+    <form id="joinForm" class="joinCard" autocomplete="off">
+      <label for="nameInput">Your name</label>
+      <input id="nameInput" maxlength="20" placeholder="Type your name" autocomplete="given-name" autocapitalize="words" required>
+      <button class="btn" id="joinBtn" type="submit">Get my ticket</button>
+      <p class="msg" id="joinMsg"></p>
+    </form>
+    <div class="foot">One ticket per person · Have fun!</div>
+  </section>
+
+  <!-- ============ GAME ============ -->
+  <section id="game" class="screen hidden">
+    <header id="top">
+      <div class="zari thin"></div>
+      <div class="bar"><span>Shanti's 60th &amp; Swarathmika's 1st</span><span>Housie</span></div>
+      <div class="topRow">
+        <div class="medal" id="medal"><span id="curNum">–</span></div>
+        <div class="topInfo">
+          <div class="status" id="statusLine">Waiting for the host to start…</div>
+          <div class="sub"><span id="countTxt">0 / 90 called</span><span id="nextTxt"></span></div>
+          <button class="linkbtn" id="boardBtn">See full board</button>
+        </div>
+      </div>
+      <div class="stripWrap">
+        <div class="stripLabel">Numbers called · latest first</div>
+        <div class="strip" id="strip"></div>
+      </div>
+    </header>
+
+    <main>
+      <div class="ticketWrap">
+        <div class="ticketHead"><b id="myName"></b><span id="markCount"></span></div>
+        <div class="ticket" id="ticket"></div>
+      </div>
+
+      <div class="toggles">
+        <label class="tog"><input type="checkbox" id="autoMark"> Auto-mark numbers</label>
+        <label class="tog"><input type="checkbox" id="speakOn"> Speak numbers</label>
+      </div>
+
+      <h2 class="sec">Claim a prize</h2>
+      <div class="prizes" id="prizes"></div>
+      <p style="text-align:center;color:var(--muted);font-size:13px;margin-top:20px">Tap a number on your ticket to mark it. When you complete a prize, tap its button!</p>
+    </main>
+  </section>
+
+</div>
+
+<div id="overlayRoot"></div>
+<div id="toastRoot"></div>
+<div class="conn hidden" id="conn">Reconnecting…</div>
+
+<script src="/app.js"></script>
+</body>
+</html>
