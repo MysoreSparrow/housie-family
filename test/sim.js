@@ -53,6 +53,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
           }
         }
       }
+      if (m.t === 'nameTaken') p.ws.send(JSON.stringify({ t: 'join', name: 'Same Name', mode: 'new' }));
       if (m.t === 'claimResult' && m.ok) wins[m.prize] = (wins[m.prize] || 0) + 1;
     });
     p.ws.send(JSON.stringify({ t: 'join', name: i % 25 === 0 ? 'Same Name' : p.name }));

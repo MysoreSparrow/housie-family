@@ -9,16 +9,17 @@
     ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}`);
     ws.onopen = () => { delay = 400; if (pin) send({ t: 'hostAuth', pin }); };
     ws.onmessage = (e) => handle(JSON.parse(e.data));
-    ws.onclose = () => { setTimeout(connect, delay); delay = Math.min(delay * 1.7, 5000); };
+    ws.onclose = () => { setTimeout(() => { if (!ws || ws.readyState > 1) connect(); }, delay); delay = Math.min(delay * 1.7, 5000); };
   }
   function handle(m) {
     if (m.t === 'hostOk') {
       authed = true; sessionStorage.setItem('housie.pin', pin);
       $('login').classList.add('hidden'); $('dash').classList.remove('hidden');
       $('hLink').textContent = location.origin;
+      keepAwake();
     } else if (m.t === 'hostBad') {
       pin = ''; sessionStorage.removeItem('housie.pin');
-      $('pinMsg').textContent = 'Wrong PIN. Try again.';
+      $('pinMsg').textContent = m.locked ? 'Too many wrong tries. Wait a few minutes, then try again.' : 'Wrong PIN. Try again.';
     } else if (m.t === 'state') {
       S = m; stateAt = Date.now();
       if (lastLen !== null && m.called.length === lastLen + 1 && $('hSpeak').checked) speak(m.current);
@@ -75,6 +76,7 @@
     $('hPlayers').textContent = H.players;
     $('hOnline').textContent = H.online;
     if (document.activeElement !== $('tMin')) $('tMin').value = H.targetMin;
+    paintPlayers();
     const box = $('hLog'); box.innerHTML = '';
     if (!H.log.length) box.textContent = 'No claims yet.';
     H.log.slice().reverse().forEach((l) => {
@@ -83,6 +85,23 @@
       box.appendChild(d);
     });
   }
+  function paintPlayers() {
+    const q = $('pSearch').value.trim().toLowerCase();
+    const box = $('pList'); box.innerHTML = '';
+    const rows = H.list.filter((p) => !q || p.name.toLowerCase().includes(q)).slice(0, 60);
+    if (!rows.length) { box.textContent = q ? 'No guest with that name.' : 'No guests yet.'; return; }
+    rows.forEach((p) => {
+      const d = document.createElement('div'); d.className = 'plRow';
+      const n = document.createElement('span');
+      n.textContent = (p.online ? '● ' : '○ ') + p.name + (p.late ? '  (joined late)' : '');
+      n.style.color = p.online ? 'var(--teal-d)' : 'var(--muted)';
+      const b = document.createElement('button'); b.className = 'btn small red'; b.textContent = 'Remove';
+      b.onclick = () => { if (confirm(`Remove ${p.name} from the game? They will need to join again.`)) send({ t: 'kick', id: p.id }); };
+      d.append(n, b); box.appendChild(d);
+    });
+  }
+  $('pSearch').addEventListener('input', () => { if (H) paintPlayers(); });
+
   function tick() {
     if (S) {
       let t = '', e = '';
@@ -113,6 +132,18 @@
   $('bFinish').onclick = () => { if (ask('End the game now?')) send({ t: 'finish' }); };
   $('bRound').onclick = () => { if (ask('Start a new round? Everyone gets a fresh ticket and all numbers are cleared.')) send({ t: 'newRound' }); };
   $('bReset').onclick = () => { if (ask('Reset EVERYTHING? All players will have to join again.')) send({ t: 'resetAll' }); };
+
+  // keep the host screen awake so spoken numbers never stop, and reconnect quickly after a signal drop
+  let lock = null;
+  async function keepAwake() {
+    try { if ('wakeLock' in navigator && !lock) { lock = await navigator.wakeLock.request('screen'); lock.addEventListener('release', () => { lock = null; }); } } catch { /* ignore */ }
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'visible') return;
+    if (authed) keepAwake();
+    if (!ws || ws.readyState > 1) connect();
+  });
+  setInterval(() => { send({ t: 'ping' }); }, 15000);
 
   connect();
   tick();

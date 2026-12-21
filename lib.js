@@ -95,4 +95,22 @@ function check(prizeId, ticket, called) {
   }
 }
 
-module.exports = { PRIZES, rint, shuffle, makeTicket, validTicket, check };
+// How many more numbers does this ticket still need for the prize? (0 = ready to claim)
+function missing(prizeId, ticket, called) {
+  const set = called instanceof Set ? called : new Set(called);
+  const row = (r) => ticket[r].filter(Boolean);
+  const all = ticket.flat().filter(Boolean);
+  const need = (nums) => nums.filter((n) => !set.has(n)).length;
+  switch (prizeId) {
+    case 'early5': return Math.max(0, 5 - all.filter((n) => set.has(n)).length);
+    case 'top': return need(row(0));
+    case 'middle': return need(row(1));
+    case 'bottom': return need(row(2));
+    case 'corners': { const t = row(0), b = row(2); return need([t[0], t[t.length - 1], b[0], b[b.length - 1]]); }
+    case 'full1':
+    case 'full2': return need(all);
+    default: return 99;
+  }
+}
+
+module.exports = { PRIZES, rint, shuffle, makeTicket, validTicket, check, missing };

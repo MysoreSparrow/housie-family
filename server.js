@@ -4,10 +4,14 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const { WebSocketServer } = require('ws');
-const { PRIZES, rint, makeTicket, check } = require('./lib');
+const { PRIZES, rint, makeTicket, check, missing } = require('./lib');
 
 const PORT = process.env.PORT || 3000;
-const HOST_PIN = String(process.env.HOST_PIN || '1234');
+let HOST_PIN = process.env.HOST_PIN ? String(process.env.HOST_PIN) : '';
+if (!HOST_PIN) {
+  HOST_PIN = String(100000 + crypto.randomInt(900000));
+  console.warn(`HOST_PIN is not set. A random PIN was generated for this run: ${HOST_PIN}  (set a HOST_PIN environment variable to choose your own)`);
+}
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const STATE_FILE = path.join(DATA_DIR, 'state.json');
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -19,14 +23,15 @@ const HOLD_MS = FAST ? 200 : 12000; // pause auto-calling after a win so people 
 const EXPECTED_CALLS = 65; // typical numbers called before the 2nd full house with ~300 tickets
 const SECONDS_PER_PRIZE_PAUSE = 12;
 
-if (!process.env.HOST_PIN) console.warn('WARNING: HOST_PIN not set, using default "1234". Set a HOST_PIN environment variable!');
 
 // ---------- state ----------
 const freshPrizes = () => PRIZES.map((p) => ({ id: p.id, name: p.name, kn: p.kn, status: 'open', winners: [], closeAt: 0 }));
 const intervalFor = (min) => Math.max(MIN_INTERVAL, Math.min(60, Math.round((min * 60 - PRIZES.length * SECONDS_PER_PRIZE_PAUSE) / EXPECTED_CALLS)));
 
 let S;
-const players = new Map(); // token -> { token, name, ticket, lastClaim, sockets }
+const players = new Map(); // token -> { id, token, name, ticket, joinedAt, lastClaim, sockets }
+let idCounter = 0;
+const nextId = () => ++idCounter;
 function initState(keepSettings) {
   const prev = S || {};
   S = {
@@ -41,7 +46,7 @@ function initState(keepSettings) {
     nextCallAt: 0,
     startedAt: 0,
     event: null,
-    seq: 0,
+    seq: prev.seq || 0, // never resets, so phones always notice new winner events
     log: [],
   };
 }
@@ -54,24 +59,29 @@ function load() {
       S = d.S;
       if (S.phase === 'running') S.phase = 'paused';
       S.nextCallAt = 0;
-      for (const p of d.players || []) players.set(p.token, { ...p, lastClaim: 0, sockets: 0 });
+      for (const p of d.players || []) players.set(p.token, { ...p, id: p.id || nextId(), lastClaim: 0, sockets: 0 });
+      for (const p of players.values()) idCounter = Math.max(idCounter, p.id);
       console.log(`Restored game: round ${S.round}, ${players.size} players, ${S.called.length} numbers called`);
     }
   } catch (e) { /* first run */ }
 }
 let saveTimer = null;
+function saveNow() {
+  try {
+    fs.mkdirSync(DATA_DIR, { recursive: true });
+    const data = { S, players: [...players.values()].map((p) => ({ id: p.id, token: p.token, name: p.name, ticket: p.ticket, joinedAt: p.joinedAt || 0 })) };
+    fs.writeFileSync(STATE_FILE + '.tmp', JSON.stringify(data));
+    fs.renameSync(STATE_FILE + '.tmp', STATE_FILE);
+  } catch (e) { console.error('save failed', e.message); }
+}
 function save() {
   if (saveTimer) return;
-  saveTimer = setTimeout(() => {
-    saveTimer = null;
-    try {
-      fs.mkdirSync(DATA_DIR, { recursive: true });
-      const data = { S, players: [...players.values()].map((p) => ({ token: p.token, name: p.name, ticket: p.ticket })) };
-      fs.writeFileSync(STATE_FILE + '.tmp', JSON.stringify(data));
-      fs.renameSync(STATE_FILE + '.tmp', STATE_FILE);
-    } catch (e) { console.error('save failed', e.message); }
-  }, 1500);
+  saveTimer = setTimeout(() => { saveTimer = null; saveNow(); }, 1500);
 }
+// keep the game safe if the host machine restarts or crashes
+for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => { saveNow(); process.exit(0); });
+process.on('uncaughtException', (e) => console.error('uncaught', e));
+process.on('unhandledRejection', (e) => console.error('unhandled', e));
 load();
 
 // ---------- http ----------
@@ -86,7 +96,7 @@ const server = http.createServer((req, res) => {
   fs.readFile(file, (err, buf) => {
     if (err) { res.writeHead(404, { 'Content-Type': 'text/plain' }); return res.end('Not found'); }
     const ext = path.extname(file);
-    res.writeHead(200, { 'Content-Type': MIME[ext] || 'application/octet-stream', 'Cache-Control': ext === '.html' ? 'no-cache' : 'public, max-age=300' });
+    res.writeHead(200, { 'Content-Type': MIME[ext] || 'application/octet-stream', 'Cache-Control': 'no-cache' }); // files are tiny; never let a phone run an out-of-date copy
     res.end(buf);
   });
 });
@@ -117,7 +127,8 @@ function publicState() {
 function hostInfo() {
   let online = 0;
   for (const p of players.values()) if (p.sockets > 0) online++;
-  return { t: 'host', players: players.size, online, log: S.log.slice(-40), targetMin: S.targetMin, expectedCalls: EXPECTED_CALLS, holdSec: HOLD_MS / 1000 };
+  const list = [...players.values()].map((p) => ({ id: p.id, name: p.name, online: p.sockets > 0, late: (p.joinedAt || 0) > 0 }));
+  return { t: 'host', players: players.size, online, list, log: S.log.slice(-40), targetMin: S.targetMin, expectedCalls: EXPECTED_CALLS, holdSec: HOLD_MS / 1000 };
 }
 let hostDirty = false;
 function pushState() { broadcast(publicState()); hostDirty = true; save(); }
@@ -147,6 +158,10 @@ function callNumber() {
   S.current = n;
   schedule(S.intervalSec * 1000);
   pushState();
+  if (S.called.length >= 90) { // every number is out: close the game after a short grace period
+    const round = S.round;
+    setTimeout(() => { if (S.round === round && S.called.length >= 90) finish(); }, 20000);
+  }
   return true;
 }
 function finish() {
@@ -171,7 +186,7 @@ function uniqueName(name, token) {
 
 function welcome(ws, p) {
   ws.token = p.token;
-  send(ws, { t: 'welcome', token: p.token, name: p.name, ticket: p.ticket, round: S.round });
+  send(ws, { t: 'welcome', token: p.token, name: p.name, ticket: p.ticket, round: S.round, joinedAt: p.joinedAt || 0 });
   send(ws, publicState());
 }
 
@@ -193,9 +208,12 @@ function handleClaim(ws, msg) {
   }
   if (prize.winners.some((w) => w.token === p.token)) return reply(false, 'You have already won this prize!');
   if (prize.status === 'won' && now > prize.closeAt) return reply(false, `Too late. ${prize.name} was won by ${prize.winners.map((w) => w.name).join(', ')}.`);
-  if (!check(prize.id, p.ticket, S.called)) {
-    addLog(`${p.name}: wrong claim for ${prize.name}`, false);
-    return reply(false, 'Not quite yet. Keep playing!');
+  // fairness: a late joiner's ticket only counts numbers called after they joined
+  const eff = S.called.slice(p.joinedAt || 0);
+  if (!check(prize.id, p.ticket, eff)) {
+    const n = missing(prize.id, p.ticket, eff);
+    addLog(`${p.name}: too early for ${prize.name} (needs ${n} more)`, false);
+    return reply(false, `Not yet! You still need ${n} more number${n === 1 ? '' : 's'} for ${prize.name}. Keep playing!`);
   }
   if (prize.status === 'open') {
     prize.status = 'won';
@@ -267,8 +285,17 @@ function hostCommand(ws, msg) {
     case 'newRound': {
       clearTimeout(timer);
       initState(true);
-      for (const p of players.values()) p.ticket = makeTicket();
+      for (const p of players.values()) { p.ticket = makeTicket(); p.joinedAt = 0; }
       for (const c of wss.clients) if (c.token && players.has(c.token)) welcome(c, players.get(c.token));
+      pushState();
+      break;
+    }
+    case 'kick': { // remove one player (e.g. an unsuitable name); they are sent back to the join screen
+      const target = [...players.values()].find((p) => p.id === msg.id);
+      if (!target) return;
+      players.delete(target.token);
+      for (const c of wss.clients) if (c.token === target.token) { c.token = null; send(c, { t: 'needJoin' }); }
+      addLog(`Host removed ${target.name}`, false);
       pushState();
       break;
     }
@@ -284,7 +311,10 @@ function hostCommand(ws, msg) {
   }
 }
 
-wss.on('connection', (ws) => {
+const pinFails = new Map(); // ip -> { n, reset }; limits PIN guessing (generous, as a whole venue may share one IP)
+wss.on('connection', (ws, req) => {
+  const xf = req.headers['x-forwarded-for'];
+  ws.ip = (xf ? String(xf).split(',')[0].trim() : req.socket.remoteAddress) || '?';
   ws.isAlive = true;
   ws.isHost = false;
   ws.token = null;
@@ -306,9 +336,19 @@ wss.on('connection', (ws) => {
           hostDirty = true;
           return welcome(ws, p);
         }
+        // same name already in the game (e.g. the guest opened the link in a different browser)?
+        const same = [...players.values()].find((x) => x.name.toLowerCase() === name.toLowerCase());
+        if (same && !msg.mode) return send(ws, { t: 'nameTaken', name: same.name });
+        if (same && msg.mode === 'reclaim') {
+          ws.token = same.token;
+          same.sockets++;
+          ws.counted = true;
+          hostDirty = true;
+          return welcome(ws, same);
+        }
         if (players.size >= MAX_PLAYERS) return send(ws, { t: 'joinError', msg: 'Sorry, the game is full.' });
         const token = crypto.randomBytes(12).toString('hex');
-        const p = { token, name: uniqueName(name, token), ticket: makeTicket(), lastClaim: 0, sockets: 1 };
+        const p = { id: nextId(), token, name: uniqueName(name, token), ticket: makeTicket(), joinedAt: S.called.length, lastClaim: 0, sockets: 1 };
         players.set(token, p);
         ws.counted = true;
         hostDirty = true;
@@ -326,17 +366,25 @@ wss.on('connection', (ws) => {
       case 'claim':
         if (ws.token) handleClaim(ws, msg);
         return;
+      case 'ping':
+        return send(ws, { t: 'pong' });
       case 'hostAuth': {
-        if (ws.pinTries >= 6) return ws.close();
+        const now = Date.now();
+        const f = pinFails.get(ws.ip);
+        if (ws.pinTries >= 6 || (f && f.n >= 30 && now < f.reset)) { send(ws, { t: 'hostBad', locked: true }); return ws.close(); }
         const a = Buffer.from(String(msg.pin || ''));
         const b = Buffer.from(HOST_PIN);
         if (a.length === b.length && crypto.timingSafeEqual(a, b)) {
+          pinFails.delete(ws.ip);
           ws.isHost = true;
           send(ws, { t: 'hostOk' });
           send(ws, publicState());
           send(ws, hostInfo());
         } else {
           ws.pinTries++;
+          const cur = f && now < f.reset ? f : { n: 0, reset: now + 10 * 60 * 1000 };
+          cur.n++;
+          pinFails.set(ws.ip, cur);
           send(ws, { t: 'hostBad' });
         }
         return;
@@ -353,8 +401,11 @@ wss.on('connection', (ws) => {
     }
   });
   ws.on('error', () => {});
-  send(ws, { t: 'hello' });
+  send(ws, { t: 'hello', phase: S.phase, called: S.called.length });
 });
+
+// re-sync every phone every 15 s so nobody stays out of date after a bad signal
+setInterval(() => { if (wss.clients.size) broadcast(publicState()); }, 15000);
 
 setInterval(() => {
   for (const ws of wss.clients) {

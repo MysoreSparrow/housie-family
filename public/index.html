@@ -38,7 +38,19 @@
       <input id="nameInput" maxlength="20" placeholder="Type your name" autocomplete="given-name" autocapitalize="words" required>
       <button class="btn" id="joinBtn" type="submit">Get my ticket</button>
       <p class="msg" id="joinMsg"></p>
+      <div id="nameChoice" class="nameChoice hidden">
+        <p id="nameChoiceText"></p>
+        <button type="button" class="btn small" id="reclaimBtn">That's me, restore my ticket</button>
+        <button type="button" class="btn small soft" id="newNameBtn">No, I'm a different person</button>
+      </div>
     </form>
+    <p class="note" id="joinNote"></p>
+    <div id="connFail" class="connFail hidden">
+      <p id="connFailText"></p>
+      <button type="button" class="btn small" id="retryBtn">Try again</button>
+    </div>
+    <noscript><p class="connFail">Please turn on JavaScript, or open this link in Chrome or Safari.</p></noscript>
+    <div class="howCard" id="howCard"></div>
     <div class="foot">One ticket per person · Have fun!</div>
   </section>
 
@@ -46,7 +58,7 @@
   <section id="game" class="screen hidden">
     <header id="top">
       <div class="zari thin"></div>
-      <div class="bar"><span>Shanti's 60th &amp; Swarathmika's 1st</span><span>Housie</span></div>
+      <div class="bar"><span>Shanti's 60th &amp; Swarathmika's 1st</span><button class="helpBtn" id="helpBtn" type="button">? Help</button></div>
       <div class="topRow">
         <div class="medal" id="medal"><span id="curNum">–</span></div>
         <div class="topInfo">
@@ -67,14 +79,18 @@
         <div class="ticket" id="ticket"></div>
       </div>
 
+      <p class="note hidden" id="lateNote"></p>
+
       <div class="toggles">
         <label class="tog"><input type="checkbox" id="autoMark"> Auto-mark numbers</label>
-        <label class="tog"><input type="checkbox" id="speakOn"> Speak numbers</label>
+        <label class="tog"><input type="checkbox" id="bigText"> Bigger text</label>
+        <label class="tog"><input type="checkbox" id="speakOn"> Speak numbers (use earphones)</label>
       </div>
 
       <h2 class="sec">Claim a prize</h2>
       <div class="prizes" id="prizes"></div>
-      <p style="text-align:center;color:var(--muted);font-size:13px;margin-top:20px">Tap a number on your ticket to mark it. When you complete a prize, tap its button!</p>
+      <p style="text-align:center;color:var(--muted);font-size:14px;margin-top:20px;font-weight:700">When a line or your whole ticket is complete, tap that prize button. The app checks it for you.</p>
+      <button class="btn soft" id="helpBtn2" type="button">Need help? Tap here</button>
     </main>
   </section>
 
@@ -82,7 +98,7 @@
 
 <div id="overlayRoot"></div>
 <div id="toastRoot"></div>
-<div class="conn hidden" id="conn">Reconnecting…</div>
+<div class="conn hidden" id="conn"><span id="connTxt">Connection lost. Please wait, it reconnects by itself.</span> <button type="button" id="connBtn" class="connBtn hidden">Refresh page</button></div>
 
 <script src="/app.js"></script>
 </body>

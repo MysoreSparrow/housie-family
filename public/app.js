@@ -9,7 +9,8 @@
 
   let ws = null;
   let token = LS.get('housie.token', null);
-  const me = { name: '', ticket: null, round: 0 };
+  const me = { name: '', ticket: null, round: 0, joinedAt: 0 };
+  let pendingName = '';
   let S = null;            // latest public game state
   let stateAt = 0;         // when we received it
   let marks = new Set();   // numbers the player tapped
@@ -22,28 +23,64 @@
   const send = (o) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); };
 
   // ---------- connection ----------
+  let lastRx = Date.now();
+  let reconnectTimer = null, slowTimer = null, failTimer = null;
+  const readySeen = new Set();
   function connect() {
+    clearTimeout(reconnectTimer);
     const proto = location.protocol === 'https:' ? 'wss' : 'ws';
-    ws = new WebSocket(`${proto}://${location.host}`);
-    ws.onopen = () => {
+    const sock = new WebSocket(`${proto}://${location.host}`);
+    ws = sock;
+    sock.onopen = () => {
       reconnectDelay = 400;
-      $('conn').classList.add('hidden');
+      lastRx = Date.now();
+      clearTimeout(failTimer); $('connFail').classList.add('hidden');
+      $('conn').classList.add('hidden'); clearTimeout(slowTimer);
       if (token) send({ t: 'resume', token }); else showJoin();
     };
-    ws.onmessage = (e) => { try { handle(JSON.parse(e.data)); } catch (err) { console.error(err); } };
-    ws.onclose = () => {
-      if (joined) $('conn').classList.remove('hidden');
-      setTimeout(connect, reconnectDelay + Math.random() * 600);
+    sock.onmessage = (e) => { lastRx = Date.now(); try { handle(JSON.parse(e.data)); } catch (err) { console.error(err); } };
+    sock.onclose = () => {
+      if (sock !== ws) return;
+      if (joined) {
+        $('conn').classList.remove('hidden');
+        $('connTxt').textContent = 'Connection lost. Please wait, it reconnects by itself.';
+        $('connBtn').classList.add('hidden');
+        clearTimeout(slowTimer);
+        slowTimer = setTimeout(() => {
+          $('connTxt').textContent = 'Still trying… please check your Wi-Fi or mobile data.';
+          $('connBtn').classList.remove('hidden');
+        }, 15000);
+      }
+      reconnectTimer = setTimeout(connect, reconnectDelay + Math.random() * 600);
       reconnectDelay = Math.min(reconnectDelay * 1.7, 5000);
     };
-    ws.onerror = () => { try { ws.close(); } catch { /* ignore */ } };
+    sock.onerror = () => { try { sock.close(); } catch { /* ignore */ } };
   }
+  // phones sleep and lose signal: check the line regularly and the moment the screen wakes up
+  setInterval(() => {
+    if (ws && ws.readyState === 1) { send({ t: 'ping' }); if (Date.now() - lastRx > 40000) ws.close(); }
+  }, 15000);
+  function wake() {
+    if (!ws || ws.readyState > 1) { reconnectDelay = 400; connect(); }
+    else if (ws.readyState === 1 && Date.now() - lastRx > 25000) ws.close();
+  }
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') wake(); });
+  window.addEventListener('online', wake);
+  window.addEventListener('pageshow', wake);
 
   function handle(m) {
     switch (m.t) {
+      case 'hello':
+        showJoinNote(m);
+        break;
+      case 'nameTaken':
+        showNameChoice(m.name);
+        break;
       case 'welcome':
         token = m.token; LS.set('housie.token', token);
-        me.name = m.name; me.ticket = m.ticket; me.round = m.round;
+        if (me.round && me.round !== m.round) { shownWin.clear(); readySeen.clear(); }
+        me.name = m.name; me.ticket = m.ticket; me.round = m.round; me.joinedAt = m.joinedAt || 0;
+        $('nameChoice').classList.add('hidden');
         marks = new Set(LS.get(`housie.marks.${token}.${me.round}`, []));
         LS.set('housie.name', me.name);
         showGame();
@@ -87,20 +124,41 @@
     if (!ws || ws.readyState !== 1) { $('joinMsg').textContent = 'Connecting… please try again in a moment.'; return; }
     $('joinMsg').textContent = '';
     $('joinBtn').disabled = true;
+    pendingName = name;
     send({ t: 'join', name, token: token || undefined });
     setTimeout(() => { if (!joined) $('joinBtn').disabled = false; }, 4000);
   });
+  function showNameChoice(name) {
+    $('joinBtn').disabled = false;
+    $('nameChoiceText').textContent = `Someone named "${name}" is already playing.`;
+    $('nameChoice').classList.remove('hidden');
+  }
+  $('reclaimBtn').addEventListener('click', () => send({ t: 'join', name: pendingName, mode: 'reclaim' }));
+  $('newNameBtn').addEventListener('click', () => send({ t: 'join', name: pendingName, mode: 'new' }));
+  function showJoinNote(m) {
+    const el = $('joinNote');
+    if (m.phase === 'running' || m.phase === 'paused') {
+      el.textContent = m.called > 0
+        ? `A game is already under way (${m.called} numbers called). You can still join. Only numbers called after you join count for your ticket.`
+        : 'The game is about to begin. Join now!';
+    } else if (m.phase === 'finished') {
+      el.textContent = 'This game has finished. Ask the host about the next round.';
+    } else el.textContent = '';
+  }
 
   function showGame() {
     joined = true;
     $('join').classList.add('hidden');
     $('game').classList.remove('hidden');
     $('myName').textContent = me.name;
-    $('autoMark').checked = LS.get('housie.auto', false);
+    $('autoMark').checked = LS.get('housie.auto', true); // on by default: easiest for first-time players
     $('speakOn').checked = LS.get('housie.speak', false);
+    $('bigText').checked = LS.get('housie.big', false);
+    document.body.classList.toggle('big', $('bigText').checked);
     window.scrollTo(0, 0);
     keepAwake();
     if (S) { paintTop(); paintPrizes(); }
+    if (!LS.get('housie.coach.' + token, false)) { LS.set('housie.coach.' + token, true); showHelp(true); }
   }
 
   // ---------- ticket ----------
@@ -127,7 +185,9 @@
   function paintTicket() {
     if (!me.ticket) return;
     const auto = $('autoMark').checked;
-    const called = new Set(S ? S.called : []);
+    const called = new Set(S ? S.called.slice(me.joinedAt || 0) : []);
+    const late = $('lateNote');
+    if (me.joinedAt > 0) { late.textContent = `You joined after ${me.joinedAt} numbers were called, so only numbers called after you joined count for your ticket.`; late.classList.remove('hidden'); } else late.classList.add('hidden');
     let count = 0;
     document.querySelectorAll('#ticket .cell.num').forEach((d) => {
       const n = +d.dataset.n;
@@ -138,7 +198,25 @@
     });
     $('markCount').textContent = `${count} of 15 marked`;
   }
-  $('autoMark').addEventListener('change', (e) => { LS.set('housie.auto', e.target.checked); paintTicket(); });
+  $('autoMark').addEventListener('change', (e) => { LS.set('housie.auto', e.target.checked); paintTicket(); paintPrizes(); });
+
+  // same rules as the server, used only to show a "ready to claim" hint to players who switch on auto-mark
+  function ready(id) {
+    if (!S || !me.ticket) return false;
+    const set = new Set(S.called.slice(me.joinedAt || 0));
+    const has = (n) => set.has(n);
+    const row = (r) => me.ticket[r].filter(Boolean);
+    const all = me.ticket.flat().filter(Boolean);
+    switch (id) {
+      case 'early5': return all.filter(has).length >= 5;
+      case 'top': return row(0).every(has);
+      case 'middle': return row(1).every(has);
+      case 'bottom': return row(2).every(has);
+      case 'corners': { const t = row(0), b = row(2); return [t[0], t[t.length - 1], b[0], b[b.length - 1]].every(has); }
+      case 'full1': case 'full2': return all.every(has);
+      default: return false;
+    }
+  }
   $('speakOn').addEventListener('change', (e) => {
     LS.set('housie.speak', e.target.checked);
     if (e.target.checked) speak('Voice is on', true);
@@ -213,6 +291,14 @@
       } else {
         cls += ' claimable'; disabled = false;
         status = p.won ? 'Tap if you too!' : 'Tap to claim';
+        if ($('autoMark').checked && ready(p.id)) {
+          cls += ' ready'; status = 'Ready! Claim now';
+          if (!readySeen.has(p.id) && S.phase === 'running') { // nudge people who might not notice
+            readySeen.add(p.id);
+            toast(`You can claim ${p.name}! Tap its glowing button below.`, false, 7000);
+            try { if (navigator.vibrate) navigator.vibrate([200, 100, 200]); } catch { /* ignore */ }
+          }
+        }
       }
       b.className = cls; b.disabled = disabled && !(p.won && !p.open);
       if (disabled) b.disabled = true;
@@ -269,7 +355,7 @@
       sheet.classList.add('winBig');
       sheet.innerHTML = `<div class="em">🏆</div><h3></h3><p></p>`;
       sheet.querySelector('h3').textContent = 'You won!';
-      sheet.querySelector('p').textContent = `${prize}. Congratulations, ${me.name}! 🎉`;
+      sheet.querySelector('p').textContent = `${prize}. Congratulations, ${me.name}! Please show this screen to the host to collect your prize.`;
       const b = document.createElement('button'); b.className = 'btn'; b.textContent = 'Wonderful!'; b.onclick = close;
       sheet.appendChild(b);
     }, true);
@@ -334,6 +420,91 @@
   }
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && joined) keepAwake(); });
 
-  connect();
+  // ---------- help for first-time phone users (English + Kannada) ----------
+  const STEPS = [
+    ['Type your name and tap “Get my ticket”.', 'ನಿಮ್ಮ ಹೆಸರು ಬರೆದು “Get my ticket” ಒತ್ತಿ.'],
+    ['Numbers are called one by one. The big number at the top is the newest one.', 'ಸಂಖ್ಯೆಗಳನ್ನು ಒಂದೊಂದಾಗಿ ಕರೆಯಲಾಗುತ್ತದೆ. ಮೇಲಿನ ದೊಡ್ಡ ಸಂಖ್ಯೆ ಹೊಸದು.'],
+    ['Numbers on your ticket turn green by themselves when they are called.', 'ನಿಮ್ಮ ಟಿಕೆಟ್‌ನ ಸಂಖ್ಯೆ ಕರೆದಾಗ ಅದು ತಾನಾಗಿಯೇ ಹಸಿರಾಗುತ್ತದೆ.'],
+    ['When a line or the whole ticket is green, tap that prize button.', 'ಒಂದು ಸಾಲು ಅಥವಾ ಇಡೀ ಟಿಕೆಟ್ ಹಸಿರಾದಾಗ, ಆ ಬಹುಮಾನದ ಬಟನ್ ಒತ್ತಿ.'],
+  ];
+  const FAQ = [
+    ['The screen looks stuck or no new numbers come',
+     'Wait a few seconds. It reconnects by itself. Still stuck? Tap “Refresh page” below.',
+     'ಹೊಸ ಸಂಖ್ಯೆ ಬರುತ್ತಿಲ್ಲ', 'ಕೆಲವು ಸೆಕೆಂಡು ಕಾಯಿರಿ, ತಾನಾಗಿಯೇ ಮತ್ತೆ ಸಂಪರ್ಕವಾಗುತ್ತದೆ. ಇನ್ನೂ ಬರದಿದ್ದರೆ ಕೆಳಗಿನ “Refresh page” ಒತ್ತಿ.'],
+    ['I closed the page or opened the link again',
+     'Scan the QR again and type the same name. When it asks “Is that you?”, tap “That’s me”. You get the same ticket back.',
+     'ನಾನು ಪುಟ ಮುಚ್ಚಿಬಿಟ್ಟೆ', 'QR ಮತ್ತೆ ಸ್ಕ್ಯಾನ್ ಮಾಡಿ, ಅದೇ ಹೆಸರು ಬರೆಯಿರಿ. “Is that you?” ಎಂದು ಕೇಳಿದರೆ “That’s me” ಒತ್ತಿ. ಅದೇ ಟಿಕೆಟ್ ಸಿಗುತ್ತದೆ.'],
+    ['My phone screen went dark',
+     'That is fine. Unlock your phone and the game comes back by itself.',
+     'ಫೋನ್ ಸ್ಕ್ರೀನ್ ಕತ್ತಲಾಯಿತು', 'ತೊಂದರೆ ಇಲ್ಲ. ಫೋನ್ ಅನ್‌ಲಾಕ್ ಮಾಡಿ, ಆಟ ತಾನಾಗಿಯೇ ಮರಳುತ್ತದೆ.'],
+    ['How do I win?',
+     'Complete a prize (for example a full line) and tap its button. If it says “Not yet”, keep playing. The app tells you how many numbers you still need.',
+     'ಹೇಗೆ ಗೆಲ್ಲುವುದು?', 'ಒಂದು ಬಹುಮಾನ (ಉದಾ: ಒಂದು ಸಾಲು) ಪೂರ್ಣವಾದಾಗ ಅದರ ಬಟನ್ ಒತ್ತಿ. “Not yet” ಎಂದರೆ ಆಡುತ್ತಿರಿ. ಇನ್ನೂ ಎಷ್ಟು ಸಂಖ್ಯೆ ಬೇಕು ಎಂದು ತಿಳಿಸುತ್ತದೆ.'],
+    ['I want to mark the numbers myself',
+     'Untick “Auto-mark numbers”, then tap a number on your ticket to mark it. Tap it again to un-mark.',
+     'ನಾನೇ ಗುರುತು ಹಾಕಲು ಬಯಸುತ್ತೇನೆ', '“Auto-mark numbers” ಅನ್ನು ಆಫ್ ಮಾಡಿ, ಟಿಕೆಟ್‌ನ ಸಂಖ್ಯೆ ಒತ್ತಿ. ಮತ್ತೆ ಒತ್ತಿದರೆ ಗುರುತು ಹೋಗುತ್ತದೆ.'],
+    ['The writing is too small',
+     'Tap “Bigger text” on the main screen.',
+     'ಅಕ್ಷರ ಚಿಕ್ಕದಾಗಿದೆ', 'ಮುಖ್ಯ ಪರದೆಯಲ್ಲಿ “Bigger text” ಒತ್ತಿ.'],
+    ['I cannot hear the numbers',
+     'Tap “Speak numbers”, turn the volume up and switch off silent mode. You can also just read the number at the top.',
+     'ಧ್ವನಿ ಕೇಳಿಸುತ್ತಿಲ್ಲ', '“Speak numbers” ಒತ್ತಿ, ವಾಲ್ಯೂಮ್ ಹೆಚ್ಚಿಸಿ, ಸೈಲೆಂಟ್ ಮೋಡ್ ಆಫ್ ಮಾಡಿ. ಮೇಲಿನ ದೊಡ್ಡ ಸಂಖ್ಯೆಯನ್ನೂ ನೋಡಬಹುದು.'],
+    ['Still stuck?',
+     'Please ask a family helper. They can look up your name and help you.',
+     'ಇನ್ನೂ ತೊಂದರೆ ಇದೆಯೇ?', 'ಮನೆಯ ಸಹಾಯಕರನ್ನು ಕೇಳಿ. ಅವರು ನಿಮ್ಮ ಹೆಸರು ನೋಡಿ ಸಹಾಯ ಮಾಡುತ್ತಾರೆ.'],
+  ];
+  function stepList(host, from) {
+    const ol = document.createElement('ol'); ol.className = 'steps';
+    STEPS.slice(from || 0).forEach(([en, kn]) => {
+      const li = document.createElement('li');
+      const a = document.createElement('div'); a.className = 'en'; a.textContent = en;
+      const b = document.createElement('div'); b.className = 'kn2 kn'; b.textContent = kn;
+      li.append(a, b); ol.appendChild(li);
+    });
+    host.appendChild(ol);
+  }
+  function showHelp(first) {
+    overlay((sheet, close) => {
+      const h = document.createElement('h3');
+      h.textContent = first ? `Welcome, ${me.name}!` : 'How to play';
+      sheet.appendChild(h);
+      stepList(sheet, first ? 1 : 0); // the welcome popup skips "type your name": they already did that
+      if (!first) {
+        const t = document.createElement('h4'); t.textContent = 'Common questions · ಸಾಮಾನ್ಯ ಪ್ರಶ್ನೆಗಳು'; sheet.appendChild(t);
+        FAQ.forEach(([q, a, qk, ak]) => {
+          const d = document.createElement('details');
+          const s = document.createElement('summary'); s.textContent = q;
+          const k = document.createElement('div'); k.className = 'kn qk'; k.textContent = qk;
+          const pa = document.createElement('p'); pa.textContent = a;
+          const pk = document.createElement('p'); pk.className = 'kn'; pk.textContent = ak;
+          s.appendChild(k); d.append(s, pa, pk); sheet.appendChild(d);
+        });
+        const rb = document.createElement('button'); rb.className = 'btn soft'; rb.textContent = 'Refresh page'; rb.onclick = () => location.reload(); sheet.appendChild(rb);
+      }
+      const b = document.createElement('button'); b.className = 'btn'; b.textContent = first ? 'Got it, let’s play!' : 'Close'; b.onclick = close; sheet.appendChild(b);
+    }, true);
+  }
+  $('helpBtn').addEventListener('click', () => showHelp(false));
+  $('helpBtn2').addEventListener('click', () => showHelp(false));
+  $('bigText').addEventListener('change', (e) => { LS.set('housie.big', e.target.checked); document.body.classList.toggle('big', e.target.checked); });
+  $('connBtn').addEventListener('click', () => location.reload());
+  $('retryBtn').addEventListener('click', () => location.reload());
+  (function buildHow() {
+    const c = $('howCard');
+    const h = document.createElement('h2'); h.textContent = 'How to play · ಆಡುವ ವಿಧಾನ'; c.appendChild(h);
+    stepList(c);
+  })();
+
+  // first load: friendly message if the phone cannot reach the game
+  if (!('WebSocket' in window)) {
+    $('connFailText').textContent = 'This browser is too old for the game. Please open the link in Chrome or Safari.';
+    $('connFail').classList.remove('hidden'); $('retryBtn').classList.add('hidden');
+  } else {
+    failTimer = setTimeout(() => {
+      $('connFailText').textContent = 'We cannot reach the game yet. Please check that your Wi-Fi or mobile data is on, then tap Try again.';
+      $('connFail').classList.remove('hidden');
+    }, 8000);
+    connect();
+  }
 })();
 

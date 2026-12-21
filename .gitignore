@@ -1,5 +1,8 @@
 ﻿node_modules
 data
 test/.simdata
+test/.edgedata
+test/.persistdata
 qr.png
 qr-poster.html
+guest-sheet.html
