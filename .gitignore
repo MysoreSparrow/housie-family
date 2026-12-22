@@ -1,4 +1,4 @@
-﻿node_modules
+node_modules
 data
 test/.simdata
 test/.edgedata
@@ -6,3 +6,4 @@ test/.persistdata
 qr.png
 qr-poster.html
 guest-sheet.html
+test/.chaosdata

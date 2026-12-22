@@ -17,26 +17,82 @@
   <!-- ============ JOIN ============ -->
   <section id="join" class="screen">
     <div class="zari"></div>
-    <div class="hero">
-      <svg class="lotusIcon" viewBox="0 0 100 52" aria-hidden="true">
-        <g stroke="#2f7f73" stroke-width="1.8" fill="#fff" stroke-linejoin="round">
-          <path d="M50 48 C34 38 18 28 8 12 C26 14 40 26 50 48Z" transform="rotate(-8 50 48)"/>
-          <path d="M50 48 C66 38 82 28 92 12 C74 14 60 26 50 48Z" transform="rotate(8 50 48)"/>
-          <path d="M50 48 C36 38 26 22 28 4 C42 10 50 26 50 48Z"/>
-          <path d="M50 48 C64 38 74 22 72 4 C58 10 50 26 50 48Z"/>
-          <path d="M50 48 C41 36 41 18 50 2 C59 18 59 36 50 48Z" fill="#e4efea"/>
+    <div class="landHero">
+      <!-- soft rangoli ring behind the lotus, and a few drifting petals (pure CSS, switched off for people who prefer less motion) -->
+      <svg class="mandala" viewBox="-150 -150 300 300" aria-hidden="true">
+        <g fill="none" stroke="#2f7f73" stroke-width="1">
+          <circle r="140"/><circle r="118" stroke-dasharray="2 7"/><circle r="92"/><circle r="64" stroke-dasharray="3 6"/>
+          <path transform="rotate(0)" d="M0-92C-16-112-16-134 0-148C16-134 16-112 0-92Z"/>
+          <path transform="rotate(22.5)" d="M0-92C-16-112-16-134 0-148C16-134 16-112 0-92Z"/>
+          <path transform="rotate(45)" d="M0-92C-16-112-16-134 0-148C16-134 16-112 0-92Z"/>
+          <path transform="rotate(67.5)" d="M0-92C-16-112-16-134 0-148C16-134 16-112 0-92Z"/>
+          <path transform="rotate(90)" d="M0-92C-16-112-16-134 0-148C16-134 16-112 0-92Z"/>
+          <path transform="rotate(112.5)" d="M0-92C-16-112-16-134 0-148C16-134 16-112 0-92Z"/>
+          <path transform="rotate(135)" d="M0-92C-16-112-16-134 0-148C16-134 16-112 0-92Z"/>
+          <path transform="rotate(157.5)" d="M0-92C-16-112-16-134 0-148C16-134 16-112 0-92Z"/>
+          <path transform="rotate(180)" d="M0-92C-16-112-16-134 0-148C16-134 16-112 0-92Z"/>
+          <path transform="rotate(202.5)" d="M0-92C-16-112-16-134 0-148C16-134 16-112 0-92Z"/>
+          <path transform="rotate(225)" d="M0-92C-16-112-16-134 0-148C16-134 16-112 0-92Z"/>
+          <path transform="rotate(247.5)" d="M0-92C-16-112-16-134 0-148C16-134 16-112 0-92Z"/>
+          <path transform="rotate(270)" d="M0-92C-16-112-16-134 0-148C16-134 16-112 0-92Z"/>
+          <path transform="rotate(292.5)" d="M0-92C-16-112-16-134 0-148C16-134 16-112 0-92Z"/>
+          <path transform="rotate(315)" d="M0-92C-16-112-16-134 0-148C16-134 16-112 0-92Z"/>
+          <path transform="rotate(337.5)" d="M0-92C-16-112-16-134 0-148C16-134 16-112 0-92Z"/>
         </g>
-        <ellipse cx="50" cy="49.5" rx="10" ry="2.2" fill="#e9ac3d"/>
       </svg>
-      <p class="blessing">ಶ್ರೀ ಗಣೇಶಾಯ ನಮಃ</p>
-      <h1>Housie</h1>
-      <p class="occasion"><span>Shanti's</span> 60th Year<br>&amp; <span>Swarathmika's</span> 1st Birthday</p>
+      <i class="fp" style="--x:8%;--s:11px;--t:15s;--dl:-1s"></i><i class="fp" style="--x:24%;--s:8px;--t:19s;--dl:-9s"></i>
+      <i class="fp" style="--x:46%;--s:10px;--t:17s;--dl:-5s"></i><i class="fp" style="--x:68%;--s:9px;--t:21s;--dl:-12s"></i>
+      <i class="fp" style="--x:86%;--s:12px;--t:16s;--dl:-7s"></i><i class="fp" style="--x:95%;--s:8px;--t:23s;--dl:-15s"></i>
+
+      <p class="invoke rise" style="--d:.05s"><span>ಶ್ರೀ ಗಣೇಶಾಯ ನಮಃ</span></p>
+
+      <svg class="lotus" viewBox="0 0 200 120" aria-hidden="true">
+        <defs>
+          <linearGradient id="gBack" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#bfdcd0"/><stop offset="1" stop-color="#eaf4ef"/></linearGradient>
+          <linearGradient id="gFront" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#ffffff"/><stop offset=".55" stop-color="#fdf0f3"/><stop offset="1" stop-color="#efbccb"/></linearGradient>
+        </defs>
+        <path class="ripple" d="M12 108Q56 98 100 108T188 108" fill="none"/>
+        <path class="ripple r2" d="M36 115Q68 108 100 115T164 115" fill="none"/>
+        <g transform="translate(100 104)" stroke="#2f7f73" stroke-width="1.3" stroke-linejoin="round">
+          <g fill="url(#gBack)">
+            <g transform="rotate(-76)"><path class="p p1" d="M0 0C-22-16-26-48 0-76C26-48 22-16 0 0Z"/></g>
+            <g transform="rotate(-38)"><path class="p p1" d="M0 0C-22-16-26-48 0-76C26-48 22-16 0 0Z"/></g>
+            <g transform="rotate(38)"><path class="p p1" d="M0 0C-22-16-26-48 0-76C26-48 22-16 0 0Z"/></g>
+            <g transform="rotate(76)"><path class="p p1" d="M0 0C-22-16-26-48 0-76C26-48 22-16 0 0Z"/></g>
+          </g>
+          <g fill="url(#gFront)">
+            <g transform="rotate(-57) scale(.92)"><path class="p p2" d="M0 0C-22-16-26-48 0-76C26-48 22-16 0 0Z"/></g>
+            <g transform="rotate(-19) scale(.98)"><path class="p p2" d="M0 0C-22-16-26-48 0-76C26-48 22-16 0 0Z"/></g>
+            <g transform="rotate(19) scale(.98)"><path class="p p2" d="M0 0C-22-16-26-48 0-76C26-48 22-16 0 0Z"/></g>
+            <g transform="rotate(57) scale(.92)"><path class="p p2" d="M0 0C-22-16-26-48 0-76C26-48 22-16 0 0Z"/></g>
+            <g transform="scale(1.04)"><path class="p p3" d="M0 0C-22-16-26-48 0-76C26-48 22-16 0 0Z"/></g>
+          </g>
+          <g class="stamens" stroke="none" fill="#e9ac3d"><ellipse cx="0" cy="-4" rx="11" ry="5"/><circle cx="-6" cy="-10" r="2.2"/><circle cx="0" cy="-12" r="2.4"/><circle cx="6" cy="-10" r="2.2"/></g>
+        </g>
+      </svg>
+
+      <h1 class="rise" style="--d:.2s">Housie</h1>
+      <div class="orn rise" style="--d:.3s" aria-hidden="true"><i></i><b></b><i></i></div>
+
+      <div class="occ rise" style="--d:.4s">
+        <p>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5c2 2.6 2.6 4.4 0 6.6-2.6-2.2-2-4 0-6.6Z" fill="#e9ac3d"/><path d="M3 12h18c0 4.2-3.8 7.5-9 7.5S3 16.2 3 12Z" fill="#fbeccb" stroke="#2f7f73" stroke-width="1.4" stroke-linejoin="round"/></svg>
+          <span><b>Shanti's</b> 60th Year</span>
+        </p>
+        <p>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="9.5" rx="6.2" ry="7.2" fill="#f2c6d0" stroke="#a8445a" stroke-width="1.4"/><path d="M12 16.7l-1.6 2h3.2Z" fill="#a8445a"/><path d="M12 18.7c-1.6 1.2 1.6 2.2 0 3.3" fill="none" stroke="#a8445a" stroke-width="1.2" stroke-linecap="round"/></svg>
+          <span><b>Swarathmika's</b> 1st Birthday</span>
+        </p>
+      </div>
+
+      <p class="dedic rise" style="--d:.5s"><span class="kn">ಆಶೀರ್ವಾದ</span> · With the blessings of<br><b>Sri. G.A. Narasimha Murthy</b></p>
     </div>
 
     <form id="joinForm" class="joinCard" autocomplete="off">
-      <label for="nameInput">Your name</label>
-      <input id="nameInput" maxlength="20" placeholder="Type your name" autocomplete="given-name" autocapitalize="words" required>
+      <label for="nameInput">Welcome! Please type your name</label>
+      <input id="nameInput" maxlength="20" placeholder="Your name" autocomplete="given-name" autocapitalize="words" required>
       <button class="btn" id="joinBtn" type="submit">Get my ticket</button>
+      <p class="tiny">One ticket for each person · takes 10 seconds</p>
       <p class="msg" id="joinMsg"></p>
       <div id="nameChoice" class="nameChoice hidden">
         <p id="nameChoiceText"></p>
@@ -51,7 +107,21 @@
     </div>
     <noscript><p class="connFail">Please turn on JavaScript, or open this link in Chrome or Safari.</p></noscript>
     <div class="howCard" id="howCard"></div>
-    <div class="foot">One ticket per person · Have fun!</div>
+
+    <!-- Blessing: the line under "With the blessings of" is the family's wish for the day. If Sri. Narasimha Murthy gives his own words, put them here. -->
+    <section class="blessCard" aria-label="Blessings">
+      <div class="orn" aria-hidden="true"><i></i><b></b><i></i></div>
+      <p class="bk kn">ಆಶೀರ್ವಾದ</p>
+      <p class="bl">With the blessings of</p>
+      <p class="bname">Sri. G.A. Narasimha Murthy</p>
+      <p class="bkn kn">ಶ್ರೀ ಜಿ.ಎ. ನರಸಿಂಹ ಮೂರ್ತಿ ಅವರ ಆಶೀರ್ವಾದದೊಂದಿಗೆ</p>
+      <div class="wish">
+        <p class="we">Our wish for everyone</p>
+        <p>May this happy day bring health, joy and togetherness to every family here.</p>
+        <p class="kn">ಈ ಸಂತೋಷದ ದಿನ ಇಲ್ಲಿರುವ ಪ್ರತಿ ಕುಟುಂಬಕ್ಕೂ ಆರೋಗ್ಯ, ಸುಖ ಮತ್ತು ಒಗ್ಗಟ್ಟನ್ನು ತರಲಿ.</p>
+      </div>
+    </section>
+    <div class="foot">Shanti's 60th &amp; Swarathmika's 1st Birthday · Have fun!</div>
   </section>
 
   <!-- ============ GAME ============ -->
@@ -77,6 +147,13 @@
       <div class="ticketWrap">
         <div class="ticketHead"><b id="myName"></b><span id="markCount"></span></div>
         <div class="ticket" id="ticket"></div>
+      </div>
+
+      <div class="waitCard hidden" id="waitCard">
+        <b id="waitTitle">You're in! 🙏</b>
+        <p id="waitMsg"></p>
+        <p class="waitCount" id="waitCount"></p>
+        <p class="kn">ನೀವು ಸೇರಿದ್ದೀರಿ! ಆಟ ಇನ್ನೂ ಶುರುವಾಗಿಲ್ಲ. ದಯವಿಟ್ಟು ಈ ಪುಟವನ್ನು ತೆರೆದಿಡಿ. ಸ್ವಲ್ಪ ಹೊತ್ತಿನಲ್ಲೇ ಆರಂಭಿಸುತ್ತೇವೆ.</p>
       </div>
 
       <p class="note hidden" id="lateNote"></p>

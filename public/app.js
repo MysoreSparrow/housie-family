@@ -88,6 +88,10 @@
         break;
       case 'state': {
         const first = !S;
+        if (joined && S && S.phase === 'lobby' && m.phase === 'running' && m.called.length <= 1) { // the wait is over
+          toast('The game has started! Good luck 🍀');
+          try { if (navigator.vibrate) navigator.vibrate(200); } catch { /* ignore */ }
+        }
         S = m; stateAt = Date.now();
         if (seenSeq === null) seenSeq = m.event ? m.event.seq : 0;
         if (lastLen !== null && m.called.length === lastLen + 1) onNewNumber(m.current);
@@ -237,6 +241,7 @@
       finished: 'Game over. Thank you for playing! 🙏',
     }[S.phase];
     $('statusLine').textContent = phaseText;
+    paintWait();
     $('countTxt').textContent = `${S.called.length} / 90 called`;
     const strip = $('strip');
     strip.innerHTML = '';
@@ -251,6 +256,22 @@
       });
       strip.scrollLeft = 0;
     }
+  }
+  // guests arrive in groups while the host waits for everyone: the longer they wait, the kinder the message
+  let waitingSince = 0;
+  function paintWait() {
+    const lobby = S.phase === 'lobby';
+    $('waitCard').classList.toggle('hidden', !lobby);
+    if (!lobby) { waitingSince = 0; return; }
+    if (!waitingSince) waitingSince = Date.now();
+    const mins = (Date.now() - waitingSince) / 60000;
+    $('waitMsg').textContent = mins < 2
+      ? "The game hasn't started yet. Please keep this page open. Your numbers will appear here by themselves when we begin."
+      : mins < 5
+        ? "Thank you for waiting. We are letting everyone arrive so that we can all start together."
+        : "Still waiting for a few more guests. Thank you for your patience! If your screen goes dark, just wake your phone. It reconnects by itself.";
+    const n = S.players;
+    $('waitCount').textContent = n > 1 ? `${n} guests are here so far.` : '';
   }
   function onNewNumber(n) {
     const m = $('medal');
