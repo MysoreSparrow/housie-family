@@ -1,7 +1,7 @@
 # Event checklist: things only you can do
 
 ## A few weeks before
-- [ ] **Deploy it** (Render account, add card, create the web service, set `HOST_PIN` and `DATA_DIR=/var/data`, attach the 1 GB disk). Do this at least a week early.
+- [ ] **Deploy it** (Render account, add card, create the web service, set `HOST_PIN` and `DATA_DIR=/var/data`, attach the 1 GB disk; if you do not use the blueprint, also set `NODE_VERSION=22`). Do this at least a week early.
 - [ ] **Choose a short, friendly address** (the service name becomes the address, e.g. `shanti-housie.onrender.com`). It is printed under the QR for people who cannot scan.
 - [ ] **Have a Kannada speaker proofread** the Kannada text: the How-to-play card and Help answers (`public/app.js`, lists `STEPS` and `FAQ`), the games home and the Kunte Bille / Countdown lines (`public/index.html` and `public/games.js`), the guest sheet (`scripts/make-qr.js`) and the prize names. I wrote it carefully but a native reader should check it. Pay special attention to the three game names, ಹೌಸಿ, ಕುಂಟೆಬಿಲ್ಲೆ and ಕೌಂಟ್‌ಡೌನ್, and to the "You are chosen" line.
 - [ ] **Decide how Kunte Bille is played in real life**: where the play area is, how many boxes, who is the helper who calls chosen names, and how many players per round.

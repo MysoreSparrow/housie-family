@@ -14,7 +14,7 @@ Guests scan the QR, type their name **once**, and land on a games home with a ca
 1. Guests open **Kunte Bille** and tap **Register me**. They can take themselves out again. Close registration with **Close registration** if you wish.
 2. Set **Players per round** (for example 10) on the **Kunte Bille** tab. Let the baby press the big **Magic** button. Every phone shows "the magic is happening" for about 3 seconds, then the chosen guests' phones say **You are chosen!** and everyone sees the group's names.
 3. Nobody is picked twice until you tap **New cycle**. If a chosen guest is not around, tap **Not here** next to their name and someone else is drawn in their place.
-4. When the round is over tap **Round finished: clear the group**, then press Magic again for the next group. When fewer guests are left than the group size, the draw takes everyone who is left. When nobody is left, the app tells you.
+4. When the round is over tap **Round finished: clear the group**, then press Magic again for the next group. **Baby-proofing:** while a group is still playing, pressing Magic again asks "Draw ANOTHER group now?" and does nothing unless you confirm. So an excited toddler cannot use up the guests by accident. When fewer guests are left than the group size, the draw takes everyone who is left. When nobody is left, the app tells you.
 5. The rounds so far are listed under **Earlier rounds**.
 
 ## Countdown Stopper (quick rounds, one after another)

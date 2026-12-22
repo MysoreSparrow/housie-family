@@ -147,6 +147,19 @@ body.big .tog { font-size: 17px; } body.big .ticketHead b { font-size: 26px; }
 .wish .kn { font-size: 15px; font-weight: 500; color: var(--muted); }
 @media (max-width: 350px) { .occ p { font-size: 18px; padding-right: 14px; } .dedic b { font-size: 20px; } }
 @media (max-height: 700px) { .lotus { width: 170px; } .landHero { padding-top: 14px; } .occ { margin-top: 10px; } .dedic { margin-top: 12px; } }
+/* Small phones: the name box and "Come in" must be on the first screen without scrolling. The decoration shrinks; the blessing card lower down keeps the full blessing. */
+@media (max-height: 760px) {
+  .landHero { padding-bottom: 12px; }
+  .landHero h1 { font-size: clamp(44px, 14vw, 56px); letter-spacing: 2px; }
+  .lotus { width: 112px; margin-top: 6px; }
+  .orn { margin-top: 6px; }
+  .occ { margin-top: 8px; gap: 6px; }
+  .occ p { font-size: 18px; padding: 4px 14px 4px 10px; }
+  .dedic { margin-top: 8px; }
+  #join .joinCard { margin-top: 0; padding: 16px 18px 14px; }
+  #join .joinCard label { margin-bottom: 8px; font-size: 20px; }
+}
+@media (max-height: 620px) { .lotus, .dedic { display: none; } }
 @media (prefers-reduced-motion: reduce) { .mandala, .fp, .rise, .lotus .p { animation: none !important; } .fp { display: none; } #funky { transition: none; } }
 
 /* ---------- game screen ---------- */

@@ -81,16 +81,21 @@ async function guest(name) {
   const b1 = picked().map((g) => g.name);
   ok(b1.length === 10 && b1.every((n) => reg.some((g) => g.name === n)), 'magic picks exactly 10, all of them registered');
   ok(gs[0].last.kb.group.length === 10 && b1.every((n) => gs[0].last.kb.group.includes(n)), 'everybody can see who was chosen');
-  host.send({ t: 'kbMagic', size: 10 }); await settled(2);
+  host.last.hostNote = null;
+  host.send({ t: 'kbMagic', size: 10 }); await waitFor(() => host.last.hostNote, 1500); await sleep(150);
+  ok(host.last.hostNote && /still playing/.test(host.last.hostNote.text) && gs[0].last.kb.batch === 1 && picked().map((g) => g.name).sort().join() === b1.slice().sort().join(), 'a second Magic press while a group is playing changes nothing and warns the host (a toddler cannot burn the draw)');
+  host.send({ t: 'kbMagic', size: 10, again: true }); await settled(2);
   const b2 = picked().map((g) => g.name);
   ok(b2.length === 10 && b2.every((n) => !b1.includes(n)), 'the next draw never picks anyone who has already had a turn');
+  host.send({ t: 'kbClear' }); await sleep(100); // the proper way: the round is over, so clear the group, then draw
   host.send({ t: 'kbMagic', size: 10 }); await settled(3);
   const b3 = picked().map((g) => g.name);
   ok(b3.length === 5 && b3.every((n) => !b1.includes(n) && !b2.includes(n)), 'when fewer than 10 are left, the draw takes everyone who is left');
+  host.last.hostNote = null;
   host.send({ t: 'kbMagic', size: 10 }); await waitFor(() => host.last.hostNote);
   ok(host.last.hostNote && /already had a turn/.test(host.last.hostNote.text) && gs[0].last.kb.batch === 3, 'with nobody left the host is told, nothing is drawn');
   host.send({ t: 'kbAgain' }); await sleep(150);
-  host.send({ t: 'kbMagic', size: 5 }); await settled(4);
+  host.send({ t: 'kbClear' }); host.send({ t: 'kbMagic', size: 5 }); await settled(4);
   const grp = picked(); ok(grp.length === 5, 'a new cycle lets everybody be drawn again');
   await sleep(1700);
   const gone = host.last.host.kb.group[0];
@@ -110,7 +115,7 @@ async function guest(name) {
   await sleep(200);
   const count = new Map();
   for (let i = 0; i < 100; i++) {
-    host.send({ t: 'kbAgain' }); host.send({ t: 'kbMagic', size: 6 });
+    host.send({ t: 'kbAgain' }); host.send({ t: 'kbClear' }); host.send({ t: 'kbMagic', size: 6 });
     await waitFor(() => fair[0].last.kb.batch === i + 1 && !fair[0].last.kb.drawing);
     await sleep(15);
     fair.filter((g) => g.last.kb.me === 'picked').forEach((g) => count.set(g.name, (count.get(g.name) || 0) + 1));

@@ -38,7 +38,7 @@ npm run test:chaos  # 300 phones constantly dropping and reconnecting, a server 
 ## Deploy for the event
 1. Put this folder on GitHub (private repo is fine).
 2. On Render.com create a **Web Service** from the repo (Node, build `npm install`, start `npm start`, instance type **Starter**).
-3. Add environment variables: `HOST_PIN` (your secret PIN) and `DATA_DIR` = `/var/data`.
+3. Add environment variables: `HOST_PIN` (your secret PIN), `DATA_DIR` = `/var/data` and `NODE_VERSION` = `22` (the tests pass on Node 22).
 4. Add a **Disk** (1 GB) with mount path `/var/data` so the game survives a restart. (`render.yaml` does steps 2–4 automatically if you create a Blueprint.)
 5. `npm run qr -- https://your-address.onrender.com` creates `qr.png` and a printable `qr-poster.html`.
 6. Read `HOST-GUIDE.md` before the event. After the event, delete the service so it stops billing.

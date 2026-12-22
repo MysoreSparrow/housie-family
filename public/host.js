@@ -72,7 +72,12 @@
     const h = $('kbHist'); h.innerHTML = '';
     k.history.slice().reverse().forEach((x) => { const d = document.createElement('div'); d.style.cssText = 'margin-bottom:10px;line-height:1.45'; const t = document.createElement('b'); t.textContent = `Round ${x.batch}: `; d.append(t, x.names.join(', ')); h.appendChild(d); });
   }
-  $('kbMagic').onclick = () => { $('kbMagic').disabled = true; $('kbMagic').textContent = '✨ The magic is happening… ✨'; send({ t: 'kbMagic', size: +$('kbSize').value || 10 }); };
+  $('kbMagic').onclick = () => {
+    const again = !!(H && H.kb && H.kb.group.length); // a group is still playing: ask first, so a second press (a toddler!) cannot quietly use up more guests
+    if (again && !ask('A group is still playing. Draw ANOTHER group now? Those players are not told that the first group is cancelled. (Tap Cancel if you pressed by mistake.)')) return;
+    $('kbMagic').disabled = true; $('kbMagic').textContent = '✨ The magic is happening… ✨';
+    send({ t: 'kbMagic', size: +$('kbSize').value || 10, again });
+  };
   $('kbOpen').onclick = () => send({ t: 'kbOpen', value: !(H && H.kb && H.kb.open) });
   $('kbClear').onclick = () => send({ t: 'kbClear' });
   $('kbAgain').onclick = () => { if (ask('Let everyone who registered be drawn again, including those who already had a turn?')) send({ t: 'kbAgain' }); };

@@ -92,7 +92,14 @@ process.on('unhandledRejection', (e) => console.error('unhandled', e));
 load();
 
 // ---------- http ----------
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.json': 'application/json' };
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.ico': 'image/x-icon', '.json': 'application/json' };
+// The shared-link preview (WhatsApp etc.) needs absolute web addresses. We do not know ours until we are running, so the page carries __ORIGIN__ and we fill it in from the request.
+function originOf(req) {
+  const host = String(req.headers.host || '');
+  if (!/^[A-Za-z0-9.-]+(:\d+)?$/.test(host)) return ''; // anything odd: leave the addresses relative rather than echo it into the page
+  const proto = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim() === 'https' ? 'https' : 'http';
+  return `${proto}://${host}`;
+}
 const server = http.createServer((req, res) => {
   let url;
   try { url = decodeURIComponent((req.url || '/').split('?')[0]); } catch { res.writeHead(400); return res.end('Bad request'); }
@@ -104,6 +111,7 @@ const server = http.createServer((req, res) => {
   fs.readFile(file, (err, buf) => {
     if (err) { res.writeHead(404, { 'Content-Type': 'text/plain' }); return res.end('Not found'); }
     const ext = path.extname(file);
+    if (url === '/index.html') buf = Buffer.from(buf.toString('utf8').replace(/__ORIGIN__/g, originOf(req)));
     res.writeHead(200, { 'Content-Type': MIME[ext] || 'application/octet-stream', 'Cache-Control': 'no-cache' }); // files are tiny; never let a phone run an out-of-date copy
     res.end(buf);
   });

@@ -58,7 +58,7 @@ function client(name) {
   ok(host.last.host.kb.registered === N, 'the host sees every registration');
   const seen = new Map(); let draws = 0;
   for (let k = 1; k <= Math.ceil(N / 25); k++) {
-    host.send({ t: 'kbMagic', size: 25 });
+    host.send({ t: 'kbClear' }); host.send({ t: 'kbMagic', size: 25 }); // the round is over: clear the group, then draw the next
     await waitFor(() => gs.every((g) => g.last.kb.batch === k && !g.last.kb.drawing), 6000);
     const pk = gs.filter((g) => g.last.kb.me === 'picked'); draws++;
     pk.forEach((g) => seen.set(g.name, (seen.get(g.name) || 0) + 1));

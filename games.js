@@ -45,6 +45,8 @@ function createGames({ players, wss, send, FAST, save, saveNow, markDirty }) {
         const size = Math.max(1, Math.min(100, toInt(msg.size) || KB.size));
         KB.size = size;
         if (!pool().length) return note(ws, KB.registered.size ? 'Everyone who registered has already had a turn. Tap "New cycle" to let everyone be drawn again.' : 'Nobody has registered yet.');
+        // a group is still playing: a second press (a toddler on a big button!) must not quietly draw more guests out of the pool
+        if (KB.chosen.length && msg.again !== true) return note(ws, 'A group is still playing. Tap "Round finished: clear the group" first, or confirm to draw another group.');
         KB.drawing = true;
         kbBroadcast();
         kbTimer = setTimeout(() => {

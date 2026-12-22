@@ -14,7 +14,7 @@
     "test:portal": "node test/portal.js 300",
     "test:chaos": "node test/chaos.js 300"
   },
-  "engines": { "node": ">=18" },
+  "engines": { "node": ">=22" },
   "dependencies": {
     "qrcode": "^1.5.4",
     "ws": "^8.18.0"

@@ -3,6 +3,7 @@
 const { spawn } = require('child_process');
 const path = require('path');
 const fs = require('fs');
+const http = require('http');
 const WebSocket = require('ws');
 
 const PORT = 3198, PIN = '9876', DIR = path.join(__dirname, '.edgedata');
@@ -42,6 +43,15 @@ function client() {
   ok(a.last.hello && a.last.hello.phase === 'lobby', 'new connection receives hello with the game phase');
   a.send({ t: 'ping' }); await sleep(100);
   ok(a.last.pong, 'ping gets a pong');
+
+  // the preview card that WhatsApp shows needs absolute web addresses; the server fills in its own
+  const get = (p, headers = {}) => new Promise((res) => http.get({ port: PORT, path: p, headers }, (r) => { const bufs = []; r.on('data', (d) => bufs.push(d)); r.on('end', () => res({ status: r.statusCode, type: r.headers['content-type'], body: Buffer.concat(bufs) })); }).on('error', () => res({ status: 0, body: Buffer.alloc(0) })));
+  const pg = (await get('/', { host: 'games.example.org', 'x-forwarded-proto': 'https' })).body.toString();
+  ok(pg.includes('property="og:image" content="https://games.example.org/preview.jpg"') && !pg.includes('__ORIGIN__'), 'the shared-link preview carries the real https address');
+  const odd = (await get('/', { host: 'evil"><script>x</script>' })).body.toString();
+  ok(!odd.includes('<script>x') && !odd.includes('__ORIGIN__'), 'a strange Host header is never echoed into the page');
+  const img = await get('/preview.jpg');
+  ok(img.status === 200 && img.type === 'image/jpeg' && img.body.length > 20000 && img.body.length < 300000, 'the preview image is served as a JPEG of a sensible size');
 
   // join, same-name handling, reclaim
   a.send({ t: 'join', name: '  Anita  <b>' }); await sleep(150);
