@@ -7,7 +7,27 @@
 4. Put the QR poster where people can see it, and a printed **guest sheet** on each table (see below).
 5. Choose 3 or 4 **family helpers** and show them the "Find a guest" box on the host page (see "Helping a guest").
 
-## Running the game
+## One portal, three games
+Guests scan the QR, type their name **once**, and land on a games home with a card per game: **Housie**, **Kunte Bille** and **Countdown Stopper**. They can open any game, go back with **← Games** (or the phone's Back button), and the app remembers where they were if the page reloads. The host page has four tabs: **Housie**, **Kunte Bille**, **Countdown** and **Guests**. Only one login exists: the guest's name. A game that is not running simply says "Waiting" on its card.
+
+## Kunte Bille (the hopping game)
+1. Guests open **Kunte Bille** and tap **Register me**. They can take themselves out again. Close registration with **Close registration** if you wish.
+2. Set **Players per round** (for example 10) on the **Kunte Bille** tab. Let the baby press the big **Magic** button. Every phone shows "the magic is happening" for about 3 seconds, then the chosen guests' phones say **You are chosen!** and everyone sees the group's names.
+3. Nobody is picked twice until you tap **New cycle**. If a chosen guest is not around, tap **Not here** next to their name and someone else is drawn in their place.
+4. When the round is over tap **Round finished: clear the group**, then press Magic again for the next group. When fewer guests are left than the group size, the draw takes everyone who is left. When nobody is left, the app tells you.
+5. The rounds so far are listed under **Earlier rounds**.
+
+## Countdown Stopper (quick rounds, one after another)
+1. On the **Countdown** tab choose a **Level** (Easy / Normal / Hard) and tick **Practice round** if you want a round that scores nothing. Start with one practice round so guests learn it.
+2. Press one of three buttons, and every phone shows the round straight away:
+   - **Stop the clock**: a random target number is given, the clock counts down, and guests tap one big STOP button exactly when the clock shows the target. Easy counts in tenths of a second, Normal and Hard in hundredths. Hard hides the digits near the end.
+   - **Colour order**: 3 / 4 / 5 coloured shapes flash (Easy / Normal / Hard). Guests then tap them in the same order. Each colour also has a shape and a name, so colour-blind guests can play.
+   - **Number order**: the same with digits.
+3. The round closes by itself (or press **End this round now**). The phone shows the result, your phone speaks the champion's name if "Speak" is ticked, and the **Leaderboard** is updated.
+4. **Points:** the round champion gets 3, everyone else who was exact or correct gets 1. If nobody stops exactly, the closest guest is the champion. In memory rounds the fastest correct answer is the champion. **Reset the scores** starts the table afresh.
+5. Winning an exact stop at hundredths is hard on purpose (only a few guests in a crowd manage it). If you want more winners, use Easy.
+
+## Running Housie
 - **Start game** when most people have joined. The first number comes after 4 seconds. Guests can still join after it starts.
 - Numbers are called automatically (about every 26 s for a 30 minute game). Change the game length or the seconds between numbers on the host page. For older guests, slower is kinder: try 30 s.
 - **Pause / Resume** any time, for as long as you like. Nothing limits a pause: no timer ever restarts the game, phones stay connected, and every number already called stays on every ticket. Tap **Resume** and the next number comes about 3 seconds later.
@@ -31,7 +51,8 @@ A full game has 7 prizes: Early Five, Top Line, Middle Line, Bottom Line, Four C
 ## What the app does for people who are not comfortable with phones
 - **Auto-mark is on by default.** Numbers turn green by themselves. Players only need to tap a prize button.
 - **"Ready! Claim now"**: when a ticket completes a prize, that button glows, the phone vibrates and a message says which prize to claim.
-- **A "How to play" card** (English + Kannada) is on the first screen, and a **? Help** button is always at the top of the game screen with answers to the most common problems.
+- **A "How to play" card** (English + Kannada) is on the first screen, a short welcome walk-through appears the first time, and a **? Help** button is always at the top with answers to the most common problems.
+- A guest who opens Housie late only counts numbers called from that moment (they are told this).
 - **Bigger text** switch on the main screen.
 - A wrong claim is never a penalty. It says "Not yet! You still need 2 more numbers for Top Line."
 - If the signal drops the app says so in plain words, reconnects by itself, and shows a **Refresh page** button if it takes long.
@@ -39,7 +60,7 @@ A full game has 7 prizes: Early Five, Top Line, Middle Line, Bottom Line, Four C
 - Closed the page or opened the link in another browser? They type the same name and tap **That's me** to get the same ticket back.
 
 ## Helping a guest (family helpers)
-On the host page, in the **Players** box, type a name into **Find a guest**. You can see whether they are online (● = online, ○ = offline). If a phone is stuck, ask them to tap **? Help → Refresh page**. If their name is unsuitable, tap **Remove**. They simply join again with a new name.
+On the host page, on the **Guests** tab, type a name into **Find a guest**. You can see whether they are online (● = online, ○ = offline). If a phone is stuck, ask them to tap **? Help → Refresh page**. If their name is unsuitable, tap **Remove**. They simply join again with a new name.
 
 ## Rules the app enforces
 - Players can only claim what their ticket really has.
@@ -59,7 +80,9 @@ On the host page, in the **Players** box, type a name into **Find a guest**. You
 | No sound on a guest's phone | Voice on guests' phones is optional. The room hears the host's speaker. |
 | Guest claims but app says "Not yet" | Correct. It says how many numbers are missing. Auto-mark and the glowing button prevent most of these. |
 | Host phone died or page closed | Open `/host` again and enter the PIN. The game keeps running without you. |
-| Server restarted | The game comes back **paused**. Open the host page and tap **Resume**. |
+| Server restarted | Housie comes back **paused**: open the host page and tap **Resume**. Kunte Bille registrations and the Countdown scores are kept. A Countdown round that was running is cancelled: just start another. |
+| Guest cannot find the games | They are on the Housie screen: tap **← Games** at the top. |
+| Guest says STOP did not count | The phone shows the exact time it stopped at. Ask them to tap once and wait for the result. A round only counts a guest's first tap. |
 | Numbers feel too slow or too fast | Change **Seconds between numbers** on the host page and tap Apply. |
 | Everything is broken | Reload the host page. Check the Render dashboard logs. Last resort: **Reset everything** (everyone joins again). |
 

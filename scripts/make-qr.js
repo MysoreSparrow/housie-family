@@ -16,7 +16,7 @@ const out = path.join(__dirname, '..');
   const opts = { errorCorrectionLevel: 'H', margin: 2, width: 1000, color: { dark: '#1c3a34', light: '#ffffff' } };
   await QRCode.toFile(path.join(out, 'qr.png'), url, opts);
   const dataUrl = await QRCode.toDataURL(url, opts);
-  const html = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Housie QR poster</title>
+  const html = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Game Time QR poster</title>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Noto+Sans+Kannada:wght@500;700&family=Nunito:wght@700;800&display=swap" rel="stylesheet">
 <style>
 @page { size: A4; margin: 0; }
@@ -24,6 +24,7 @@ const out = path.join(__dirname, '..');
 body { margin: 0; background: #f6f2e9; font-family: 'Nunito', sans-serif; color: #22403a; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 .page { width: 210mm; height: 297mm; margin: 0 auto; padding: 16mm; background: #f6f2e9; border-top: 3mm solid #2f7f73; border-bottom: 3mm solid #2f7f73; text-align: center; display: flex; flex-direction: column; justify-content: space-between; align-items: center; }
 .kn { font-family: 'Noto Sans Kannada', sans-serif; color: #2f7f73; font-size: 22pt; margin: 0; }
+.roar { font-family: 'Cormorant Garamond', serif; font-weight: 700; font-style: italic; color: #a8445a; font-size: 22pt; margin: 0 0 2mm; }
 h1 { font-family: 'Cormorant Garamond', serif; font-size: 96pt; line-height: 1; margin: 0; color: #236358; letter-spacing: 4px; }
 .occ { font-family: 'Cormorant Garamond', serif; font-size: 28pt; font-weight: 700; margin: 4mm 0 0; line-height: 1.25; }
 .occ span { color: #a8445a; }
@@ -33,10 +34,10 @@ h1 { font-family: 'Cormorant Garamond', serif; font-size: 96pt; line-height: 1; 
 .how b { color: #2f7f73; }
 .url { font-size: 13pt; color: #6f857e; word-break: break-all; }
 </style></head><body><div class="page">
-<div><p class="kn">ಶ್ರೀ ಗಣೇಶಾಯ ನಮಃ</p><h1>Housie</h1>
+<div><p class="roar">Roar-some blessings from Lakshmi Narasimha</p><h1>Game Time</h1>
 <p class="occ"><span>Shanti's</span> 60th Year<br>&amp; <span>Swarathmika's</span> 1st Birthday</p></div>
 <div class="qr"><img src="${dataUrl}" alt="QR code"></div>
-<div><p class="how"><b>1.</b> Scan with your phone camera<br><b>2.</b> Type your name<br><b>3.</b> Play and shout HOUSIE!</p>
+<div><p class="how"><b>1.</b> Scan with your phone camera<br><b>2.</b> Type your name<br><b>3.</b> Pick a game: Housie, Kunte Bille or Countdown!</p>
 <p class="url">${url}</p></div>
 </div></body></html>`;
   fs.writeFileSync(path.join(out, 'qr-poster.html'), html);
@@ -44,9 +45,9 @@ h1 { font-family: 'Cormorant Garamond', serif; font-size: 96pt; line-height: 1; 
   // A4 guest instruction sheet: print and place on tables, or hand to elders. English + Kannada.
   const steps = [
     ['Open your phone camera and point it at the square code. Tap the link that appears.', 'ಫೋನ್ ಕ್ಯಾಮೆರಾ ತೆರೆದು ಈ ಚೌಕದ ಕೋಡ್ ಕಡೆಗೆ ಹಿಡಿಯಿರಿ. ಕಾಣುವ ಲಿಂಕ್ ಒತ್ತಿ.'],
-    ['Type your name and tap “Get my ticket”.', 'ನಿಮ್ಮ ಹೆಸರು ಬರೆದು “Get my ticket” ಒತ್ತಿ.'],
-    ['Numbers are called one by one. The big number at the top is the newest. Your ticket turns the numbers green by itself.', 'ಸಂಖ್ಯೆಗಳನ್ನು ಒಂದೊಂದಾಗಿ ಕರೆಯುತ್ತಾರೆ. ಮೇಲಿನ ದೊಡ್ಡ ಸಂಖ್ಯೆ ಹೊಸದು. ನಿಮ್ಮ ಟಿಕೆಟ್ ಸಂಖ್ಯೆಗಳನ್ನು ತಾನಾಗಿಯೇ ಹಸಿರು ಮಾಡುತ್ತದೆ.'],
-    ['When a line or the whole ticket is green, tap that prize button. The app checks it for you.', 'ಒಂದು ಸಾಲು ಅಥವಾ ಇಡೀ ಟಿಕೆಟ್ ಹಸಿರಾದಾಗ, ಆ ಬಹುಮಾನದ ಬಟನ್ ಒತ್ತಿ. ಆಪ್ ತಾನೇ ಪರಿಶೀಲಿಸುತ್ತದೆ.'],
+    ['Type your name once and tap “Come in”. Pick a game: Housie, Kunte Bille or Countdown Stopper. Tap “← Games” to come back.', 'ನಿಮ್ಮ ಹೆಸರು ಒಮ್ಮೆ ಬರೆದು “Come in” ಒತ್ತಿ. ಒಂದು ಆಟ ಆರಿಸಿ: ಹೌಸಿ, ಕುಂಟೆಬಿಲ್ಲೆ ಅಥವಾ ಕೌಂಟ್‌ಡೌನ್. ಹಿಂದೆ ಬರಲು “← Games” ಒತ್ತಿ.'],
+    ['Housie: numbers are called one by one. The big number at the top is the newest. Your ticket turns the numbers green by itself.', 'ಹೌಸಿ: ಸಂಖ್ಯೆಗಳನ್ನು ಒಂದೊಂದಾಗಿ ಕರೆಯುತ್ತಾರೆ. ಮೇಲಿನ ದೊಡ್ಡ ಸಂಖ್ಯೆ ಹೊಸದು. ನಿಮ್ಮ ಟಿಕೆಟ್ ಸಂಖ್ಯೆಗಳನ್ನು ತಾನಾಗಿಯೇ ಹಸಿರು ಮಾಡುತ್ತದೆ.'],
+    ['When a line or the whole ticket is green, tap that prize button. Kunte Bille: tap “Register me” and wait to be chosen. Countdown: watch the screen and tap when told.', 'ಒಂದು ಸಾಲು ಅಥವಾ ಇಡೀ ಟಿಕೆಟ್ ಹಸಿರಾದಾಗ, ಆ ಬಹುಮಾನದ ಬಟನ್ ಒತ್ತಿ. ಕುಂಟೆಬಿಲ್ಲೆ: “Register me” ಒತ್ತಿ, ಆಯ್ಕೆಯಾಗುವವರೆಗೆ ಕಾಯಿರಿ. ಕೌಂಟ್‌ಡೌನ್: ಪರದೆ ನೋಡಿ, ಹೇಳಿದಾಗ ಒತ್ತಿ.'],
   ];
   const faq = [
     ['No new numbers / screen stuck', 'Wait a few seconds; it reconnects by itself. Still stuck? Tap “? Help”, then “Refresh page”.', 'ಕೆಲವು ಸೆಕೆಂಡು ಕಾಯಿರಿ. ಇನ್ನೂ ಸಿಲುಕಿದ್ದರೆ “? Help” ಒತ್ತಿ, ನಂತರ “Refresh page”.'],
@@ -58,7 +59,7 @@ h1 { font-family: 'Cormorant Garamond', serif; font-size: 96pt; line-height: 1; 
   ];
   const stepHtml = steps.map((s, i) => `<li><span class="n">${i + 1}</span><div><div class="en">${s[0]}</div><div class="kn">${s[1]}</div></div></li>`).join('');
   const faqHtml = faq.map((f) => `<div class="q"><b>${f[0]}</b><div>${f[1]}</div><div class="kn">${f[2]}</div></div>`).join('');
-  const sheet = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Housie guest sheet</title>
+  const sheet = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Game Time guest sheet</title>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Noto+Sans+Kannada:wght@400;700&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
 <style>
 @page { size: A4; margin: 0; }
@@ -84,7 +85,7 @@ li .kn { font-size: 12pt; margin-top: 1mm; line-height: 1.5; }
 .q .kn { font-size: 10pt; margin-top: 1mm; }
 .url { margin-top: 5mm; text-align: center; font-weight: 800; font-size: 13pt; word-break: break-all; }
 </style></head><body><div class="page">
-<div class="head"><div><h1>Housie</h1><p class="occ"><span>Shanti's</span> 60th Year &amp; <span>Swarathmika's</span> 1st Birthday</p><p class="kn" style="margin:2mm 0 0">ಶ್ರೀ ಗಣೇಶಾಯ ನಮಃ</p></div><div class="qr"><img src="${dataUrl}" alt="QR code"></div></div>
+<div class="head"><div><h1>Game Time</h1><p class="occ"><span>Shanti's</span> 60th Year &amp; <span>Swarathmika's</span> 1st Birthday</p><p class="occ" style="font-size:12pt;font-style:italic;color:#5b7a72">Roar-some blessings from Lakshmi Narasimha</p></div><div class="qr"><img src="${dataUrl}" alt="QR code"></div></div>
 <h2>How to play · ಆಡುವ ವಿಧಾನ</h2><ol>${stepHtml}</ol>
 <h2>If something goes wrong · ತೊಂದರೆ ಆದರೆ</h2><div class="faq">${faqHtml}</div>
 <p class="url">${url}</p>

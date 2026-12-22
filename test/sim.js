@@ -16,8 +16,10 @@ const assert = (c, m) => { if (!c) { console.error('FAIL: ' + m); process.exitCo
 for (let i = 0; i < 20000; i++) assert(validTicket(makeTicket()), 'invalid ticket generated');
 console.log('20,000 generated tickets are all valid');
 
+const DIR = path.join(__dirname, '.simdata');
+require('fs').rmSync(DIR, { recursive: true, force: true }); // start clean: the server would otherwise restore the last run's game and guests
 const srv = spawn(process.execPath, [path.join(__dirname, '..', 'server.js')], {
-  env: { ...process.env, PORT, HOST_PIN: PIN, HOUSIE_FAST: '1', DATA_DIR: path.join(__dirname, '.simdata') }, stdio: ['ignore', 'pipe', 'inherit'],
+  env: { ...process.env, PORT, HOST_PIN: PIN, HOUSIE_FAST: '1', DATA_DIR: DIR }, stdio: ['ignore', 'pipe', 'inherit'],
 });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 

@@ -5,6 +5,7 @@ const path = require('path');
 const crypto = require('crypto');
 const { WebSocketServer } = require('ws');
 const { PRIZES, rint, makeTicket, check, missing } = require('./lib');
+const { createGames } = require('./games');
 
 const PORT = process.env.PORT || 3000;
 let HOST_PIN = process.env.HOST_PIN ? String(process.env.HOST_PIN) : '';
@@ -29,7 +30,9 @@ const freshPrizes = (ids) => PRIZES.filter((p) => !ids || ids.includes(p.id)).ma
 const intervalFor = (min) => Math.max(MIN_INTERVAL, Math.min(60, Math.round((min * 60 - PRIZES.length * SECONDS_PER_PRIZE_PAUSE) / EXPECTED_CALLS)));
 
 let S;
-const players = new Map(); // token -> { id, token, name, ticket, joinedAt, lastClaim, sockets }
+let games = null;        // Kunte Bille + Countdown Stopper (games.js), created once the socket server exists
+let pendingGames = null; // their saved state, handed over when they are created
+const players = new Map(); // token -> { id, token, name, ticket, joinedAt, entered, lastClaim }
 let idCounter = 0;
 const nextId = () => ++idCounter;
 function initState(keepSettings) {
@@ -60,6 +63,7 @@ function load() {
     if (d && d.S) {
       S = d.S;
       S.history = S.history || [];
+      pendingGames = d.games || null;
       if (S.phase === 'running') S.phase = 'paused';
       S.nextCallAt = 0;
       for (const p of d.players || []) players.set(p.token, { ...p, id: p.id || nextId(), lastClaim: 0 });
@@ -72,7 +76,7 @@ let saveTimer = null;
 function saveNow() {
   try {
     fs.mkdirSync(DATA_DIR, { recursive: true });
-    const data = { S, players: [...players.values()].map((p) => ({ id: p.id, token: p.token, name: p.name, ticket: p.ticket, joinedAt: p.joinedAt || 0 })) };
+    const data = { S, games: games ? games.snapshot() : pendingGames, players: [...players.values()].map((p) => ({ id: p.id, token: p.token, name: p.name, ticket: p.ticket, joinedAt: p.joinedAt || 0, entered: !!p.entered })) };
     fs.writeFileSync(STATE_FILE + '.tmp', JSON.stringify(data));
     fs.renameSync(STATE_FILE + '.tmp', STATE_FILE);
   } catch (e) { console.error('save failed', e.message); }
@@ -135,7 +139,7 @@ function hostInfo() {
   for (const c of wss.clients) if (c.token && c.readyState === 1) live.add(c.token);
   const list = [...players.values()].map((p) => ({ id: p.id, name: p.name, online: live.has(p.token), late: (p.joinedAt || 0) > 0 }));
   const online = list.filter((p) => p.online).length;
-  return { t: 'host', players: players.size, online, list, history: S.history, allPrizes: PRIZES.map((p) => ({ id: p.id, name: p.name })), log: S.log.slice(-40), targetMin: S.targetMin, expectedCalls: EXPECTED_CALLS, holdSec: HOLD_MS / 1000 };
+  return { t: 'host', ...games.hostInfo(live), players: players.size, online, list, history: S.history, allPrizes: PRIZES.map((p) => ({ id: p.id, name: p.name })), log: S.log.slice(-40), targetMin: S.targetMin, expectedCalls: EXPECTED_CALLS, holdSec: HOLD_MS / 1000 };
 }
 let hostDirty = false;
 function pushState() { broadcast(publicState()); hostDirty = true; save(); }
@@ -144,7 +148,9 @@ setInterval(() => {
   hostDirty = false;
   const s = JSON.stringify(hostInfo());
   for (const ws of wss.clients) if (ws.isHost && ws.readyState === 1) ws.send(s);
-}, 1500);
+}, 500);
+games = createGames({ players, wss, send, FAST, save, saveNow, markDirty: () => { hostDirty = true; } });
+games.restore(pendingGames);
 
 // ---------- game engine ----------
 let timer = null;
@@ -202,6 +208,7 @@ function welcome(ws, p) {
   hostDirty = true;
   send(ws, { t: 'welcome', token: p.token, name: p.name, ticket: p.ticket, round: S.round, joinedAt: p.joinedAt || 0 });
   send(ws, publicState());
+  games.onWelcome(ws, p);
 }
 
 function handleClaim(ws, msg) {
@@ -315,7 +322,7 @@ function hostCommand(ws, msg) {
       const done = S.called.length ? { round: S.round, numbers: S.called.length, over: S.phase === 'finished', prizes: S.prizes.filter((p) => p.winners.length).map((p) => ({ name: p.name, winners: p.winners.map((w) => w.name) })) } : null;
       initState(true);
       if (done) S.history.push(done); // winners are never lost when the next game starts
-      for (const p of players.values()) { p.ticket = makeTicket(); p.joinedAt = 0; }
+      for (const p of players.values()) { p.ticket = makeTicket(); p.joinedAt = 0; p.entered = false; }
       for (const c of wss.clients) if (c.token && players.has(c.token)) welcome(c, players.get(c.token));
       pushState();
       break;
@@ -324,6 +331,7 @@ function hostCommand(ws, msg) {
       const target = [...players.values()].find((p) => p.id === msg.id);
       if (!target) return;
       players.delete(target.token);
+      games.onKick(target.token);
       for (const c of wss.clients) if (c.token === target.token) { c.token = null; send(c, { t: 'needJoin' }); }
       addLog(`Host removed ${target.name}`, false);
       pushState();
@@ -333,11 +341,12 @@ function hostCommand(ws, msg) {
       clearTimeout(timer);
       initState(false);
       players.clear();
+      games.onReset();
       for (const c of wss.clients) if (!c.isHost) { c.token = null; send(c, { t: 'needJoin' }); }
       pushState();
       break;
     }
-    default: return;
+    default: games.onHostCommand(ws, msg);
   }
 }
 
@@ -380,6 +389,19 @@ wss.on('connection', (ws, req) => {
       case 'claim':
         if (ws.token) handleClaim(ws, msg);
         return;
+      case 'enter': { // the guest opened Housie: numbers called before this moment do not count for their ticket
+        const p = ws.token && players.get(ws.token);
+        if (!p || msg.game !== 'housie' || p.entered) return;
+        p.entered = true;
+        const was = p.joinedAt || 0;
+        if (S.phase === 'running' || S.phase === 'paused') p.joinedAt = Math.max(was, S.called.length);
+        save();
+        if (p.joinedAt !== was) welcome(ws, p);
+        return;
+      }
+      case 'kbReg': case 'cdStop': case 'cdAnswer':
+        if (ws.token) games.onMessage(ws, msg);
+        return;
       case 'ping':
         return send(ws, { t: 'pong' });
       case 'hostAuth': {
@@ -413,7 +435,7 @@ wss.on('connection', (ws, req) => {
 });
 
 // re-sync every phone every 15 s so nobody stays out of date after a bad signal
-setInterval(() => { if (wss.clients.size) broadcast(publicState()); }, 15000);
+setInterval(() => { if (wss.clients.size) { broadcast(publicState()); games.resync(); } }, 15000);
 
 setInterval(() => {
   for (const ws of wss.clients) {

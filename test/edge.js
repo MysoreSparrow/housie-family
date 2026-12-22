@@ -2,11 +2,13 @@
 // Edge-case tests against a real server in fast mode. Run: node test/edge.js
 const { spawn } = require('child_process');
 const path = require('path');
+const fs = require('fs');
 const WebSocket = require('ws');
 
-const PORT = 3198, PIN = '9876';
+const PORT = 3198, PIN = '9876', DIR = path.join(__dirname, '.edgedata');
+fs.rmSync(DIR, { recursive: true, force: true }); // start clean: the server would otherwise restore the guests saved by the last run
 const srv = spawn(process.execPath, [path.join(__dirname, '..', 'server.js')], {
-  env: { ...process.env, PORT, HOST_PIN: PIN, HOUSIE_FAST: '1', DATA_DIR: path.join(__dirname, '.edgedata') }, stdio: ['ignore', 'ignore', 'inherit'],
+  env: { ...process.env, PORT, HOST_PIN: PIN, HOUSIE_FAST: '1', DATA_DIR: DIR }, stdio: ['ignore', 'ignore', 'inherit'],
 });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let failed = 0;

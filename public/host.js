@@ -15,6 +15,7 @@
     if (m.t === 'hostOk') {
       authed = true; sessionStorage.setItem('housie.pin', pin);
       $('login').classList.add('hidden'); $('dash').classList.remove('hidden');
+      showTab(sessionStorage.getItem('housie.hostTab') || 'housie');
       $('hLink').textContent = location.origin;
       keepAwake();
     } else if (m.t === 'hostBad') {
@@ -35,9 +36,85 @@
       }
       paint();
     } else if (m.t === 'host') {
-      H = m; paintHost();
+      H = m; paintHost(); paintKb(); paintCd();
+    } else if (m.t === 'hostNote') {
+      note(m.text);
     }
   }
+  function note(text) { const d = document.createElement('div'); d.className = 'toast'; d.textContent = text; document.body.appendChild(d); setTimeout(() => d.remove(), 6000); }
+
+  // ---------- tabs: Housie · Kunte Bille · Countdown · Guests ----------
+  function showTab(t) {
+    sessionStorage.setItem('housie.hostTab', t);
+    document.querySelectorAll('#tabs .tabBtn').forEach((b) => b.classList.toggle('on', b.dataset.tab === t));
+    document.querySelectorAll('#dash .hostGrid > .panel[data-tab]').forEach((p) => p.classList.toggle('tabHide', p.dataset.tab !== t));
+  }
+  document.querySelectorAll('#tabs .tabBtn').forEach((b) => b.addEventListener('click', () => showTab(b.dataset.tab)));
+
+  // ---------- Kunte Bille ----------
+  function paintKb() {
+    const k = H && H.kb; if (!k) return;
+    $('kbReg').textContent = k.registered; $('kbWait').textContent = k.waiting; $('kbBatch').textContent = k.batch;
+    if (document.activeElement !== $('kbSize')) $('kbSize').value = k.size;
+    const mg = $('kbMagic');
+    mg.disabled = k.drawing; mg.classList.toggle('go', !k.drawing && k.waiting > 0);
+    mg.textContent = k.drawing ? '✨ The magic is happening… ✨' : '✨ Magic! Pick the players ✨';
+    $('kbOpen').textContent = k.open ? 'Close registration' : 'Open registration';
+    const g = $('kbGroup'); g.innerHTML = '';
+    if (!k.group.length) g.textContent = k.batch ? 'The group has been cleared.' : 'Nobody has been drawn yet.';
+    k.group.forEach((p) => {
+      const d = document.createElement('div'); d.className = 'plRow';
+      const n = document.createElement('span'); n.textContent = (p.online ? '● ' : '○ ') + p.name; n.style.color = p.online ? 'var(--teal-d)' : 'var(--muted)';
+      const b = document.createElement('button'); b.className = 'btn small red'; b.textContent = 'Not here'; b.onclick = () => send({ t: 'kbReplace', id: p.id });
+      d.append(n, b); g.appendChild(d);
+    });
+    $('kbHistPanel').classList.toggle('hidden', !k.history.length);
+    const h = $('kbHist'); h.innerHTML = '';
+    k.history.slice().reverse().forEach((x) => { const d = document.createElement('div'); d.style.cssText = 'margin-bottom:10px;line-height:1.45'; const t = document.createElement('b'); t.textContent = `Round ${x.batch}: `; d.append(t, x.names.join(', ')); h.appendChild(d); });
+  }
+  $('kbMagic').onclick = () => { $('kbMagic').disabled = true; $('kbMagic').textContent = '✨ The magic is happening… ✨'; send({ t: 'kbMagic', size: +$('kbSize').value || 10 }); };
+  $('kbOpen').onclick = () => send({ t: 'kbOpen', value: !(H && H.kb && H.kb.open) });
+  $('kbClear').onclick = () => send({ t: 'kbClear' });
+  $('kbAgain').onclick = () => { if (ask('Let everyone who registered be drawn again, including those who already had a turn?')) send({ t: 'kbAgain' }); };
+  $('kbReset').onclick = () => { if (ask('Reset Kunte Bille? All registrations and earlier rounds are cleared.')) send({ t: 'kbReset' }); };
+
+  // ---------- Countdown Stopper ----------
+  const KIND = { stop: 'Stop the clock', colours: 'Colour order', digits: 'Number order' };
+  let spoke = null;
+  function paintCd() {
+    const c = H && H.cd; if (!c) return;
+    const r = c.running;
+    $('cdState').textContent = r
+      ? `Round ${r.id} is live: ${KIND[r.kind]}, ${r.level}${r.practice ? ', practice' : ''}${r.kind === 'stop' ? `. Target ${r.params.T.toFixed(r.params.step === 100 ? 1 : 2)}, counting down from ${r.params.S} s` : ''}. ${r.answered} guest${r.answered === 1 ? ' has' : 's have'} played so far.`
+      : 'No round running. Pick a round below.';
+    ['cdStop', 'cdCol', 'cdDig'].forEach((id) => { $(id).disabled = !!r; });
+    $('cdEnd').disabled = !r;
+    const L = $('cdLast'); L.innerHTML = '';
+    if (!c.last) L.textContent = 'No rounds yet.';
+    else {
+      const x = c.last;
+      const t = document.createElement('div'); t.innerHTML = '<b></b>'; t.firstChild.textContent = `Round ${x.rid}: ${KIND[x.kind]} (${x.level})${x.practice ? ', practice' : ''}`; L.appendChild(t);
+      const ch = document.createElement('div'); ch.style.cssText = 'margin:6px 0;font-weight:800;color:var(--teal-d)';
+      ch.textContent = x.champion ? `🏆 ${x.kind === 'stop' && !x.champion.exact ? 'Closest' : 'Champion'}: ${x.champion.name} · ${x.champion.detail}` : 'Nobody played.';
+      L.appendChild(ch);
+      L.appendChild(document.createTextNode(`${x.played} played · ${x.winnerCount} ${x.kind === 'stop' ? 'exact stops' : 'correct answers'}`));
+      x.winners.forEach((w) => { const d = document.createElement('div'); d.textContent = `${w.name} · ${w.detail}`; L.appendChild(d); });
+    }
+    if (spoke === null) spoke = c.last ? c.last.rid : 0;
+    else if (c.last && c.last.rid !== spoke) {
+      spoke = c.last.rid;
+      if ($('hSpeak').checked && c.last.champion) speak(`${c.last.champion.name}! ${c.last.kind === 'stop' && !c.last.champion.exact ? 'Closest to the number.' : 'Champion of this round.'} Congratulations!`, true);
+    }
+    const B = $('cdBoardH'); B.innerHTML = '';
+    if (!c.board.length) B.textContent = 'No points yet. The champion of a round gets 3 points, everyone else who got it right 1.';
+    c.board.forEach((b) => { const d = document.createElement('div'); d.className = 'hostPrize'; const a = document.createElement('span'); a.textContent = `${b.rank}. ${b.name}`; const p = document.createElement('span'); p.textContent = `${b.pts} pts`; d.append(a, p); B.appendChild(d); });
+  }
+  const startCd = (kind) => send({ t: 'cdStart', kind, level: $('cdLevel').value, practice: $('cdPractice').checked });
+  $('cdStop').onclick = () => startCd('stop');
+  $('cdCol').onclick = () => startCd('colours');
+  $('cdDig').onclick = () => startCd('digits');
+  $('cdEnd').onclick = () => send({ t: 'cdEnd' });
+  $('cdReset').onclick = () => { if (ask('Reset all Countdown scores?')) send({ t: 'cdReset' }); };
 
   $('pinForm').addEventListener('submit', (e) => {
     e.preventDefault();

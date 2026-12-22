@@ -10,6 +10,8 @@
     "test": "node test/sim.js 300",
     "test:edge": "node test/edge.js",
     "test:persist": "node test/persist.js",
+    "test:games": "node test/games.js",
+    "test:portal": "node test/portal.js 300",
     "test:chaos": "node test/chaos.js 300"
   },
   "engines": { "node": ">=18" },

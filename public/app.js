@@ -22,6 +22,29 @@
 
   const send = (o) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); };
 
+  // ---------- screens: the login, the games home, and one screen per game ----------
+  const SCREENS = ['join', 'portal', 'game', 'kb', 'cd']; // "game" is Housie
+  let screen = 'join';
+  function show(name) {
+    screen = name;
+    SCREENS.forEach((s) => $(s).classList.toggle('hidden', s !== name));
+    window.scrollTo(0, 0);
+    if (name !== 'join') LS.set('housie.screen', name);
+    if (name === 'game') send({ t: 'enter', game: 'housie' }); // numbers called before this moment do not count for a late arrival
+    HX.fire('screen', name);
+  }
+  function go(name) { try { history.pushState({ s: name }, '', '#' + name); } catch { /* ignore */ } show(name); }
+  window.addEventListener('popstate', (e) => { if (joined) show(e.state && SCREENS.includes(e.state.s) ? e.state.s : 'portal'); }); // the phone's Back button returns to the games home
+  document.addEventListener('click', (e) => {
+    if (e.target.closest && e.target.closest('[data-back]')) { if (history.state && history.state.s && history.state.s !== 'portal') history.back(); else show('portal'); }
+  });
+  // what games.js (Kunte Bille, Countdown Stopper) uses from this file
+  const HX = window.HX = {
+    h: {}, on(t, fn) { this.h[t] = fn; }, fire(t, a) { if (this.h['@' + t]) this.h['@' + t](a); },
+    send: (o) => send(o), go, toast: (...a) => toast(...a), overlay: (...a) => overlay(...a), petals: () => petals(), speak: (...a) => speak(...a),
+    get screen() { return screen; }, get me() { return me; }, get state() { return S; },
+  };
+
   // ---------- connection ----------
   let lastRx = Date.now();
   let reconnectTimer = null, slowTimer = null, failTimer = null;
@@ -87,8 +110,9 @@
         $('nameChoice').classList.add('hidden');
         marks = new Set(LS.get(`housie.marks.${token}.${me.round}`, []));
         LS.set('housie.name', me.name);
-        showGame();
         buildTicket();
+        loggedIn();
+        HX.fire('welcome');
         break;
       case 'state': {
         const first = !S;
@@ -103,6 +127,7 @@
         if (m.event && m.event.seq > seenSeq) { seenSeq = m.event.seq; onEvent(m.event); }
         if (joined) { paintTop(); paintTicket(); paintPrizes(); }
         if (first) tick();
+        HX.fire('state');
         break;
       }
       case 'claimResult':
@@ -114,6 +139,8 @@
       case 'joinError':
         $('joinMsg').textContent = m.msg; $('joinBtn').disabled = false;
         break;
+      default:
+        if (HX.h[m.t]) HX.h[m.t](m); // Kunte Bille and Countdown Stopper messages
     }
   }
 
@@ -137,8 +164,7 @@
   // ---------- join ----------
   function showJoin() {
     joined = false;
-    $('game').classList.add('hidden');
-    $('join').classList.remove('hidden');
+    show('join');
     $('joinBtn').disabled = false;
     if (!$('nameInput').value) $('nameInput').value = LS.get('housie.name', '') || ''; // never wipe what they are typing
   }
@@ -172,19 +198,21 @@
     } else el.textContent = '';
   }
 
-  function showGame() {
-    const wasJoined = joined; // a reconnect must not yank the page back to the top
+  // the one login is done: show the games home (or the game they were last in). A reconnect never moves them.
+  function loggedIn() {
+    const first = !joined;
     joined = true;
-    $('join').classList.add('hidden');
-    $('game').classList.remove('hidden');
-    $('myName').textContent = me.name;
+    $('myName').textContent = me.name; $('pHi').textContent = me.name; $('pWho').textContent = me.name;
     $('autoMark').checked = LS.get('housie.auto', true); // on by default: easiest for first-time players
     $('speakOn').checked = LS.get('housie.speak', false);
     $('bigText').checked = LS.get('housie.big', false);
     document.body.classList.toggle('big', $('bigText').checked);
-    if (!wasJoined) window.scrollTo(0, 0);
     keepAwake();
     if (S) { paintTop(); paintPrizes(); }
+    if (!first) return;
+    const want = LS.get('housie.screen', 'portal');
+    try { history.replaceState({ s: 'portal' }, '', '#portal'); } catch { /* ignore */ }
+    if (SCREENS.includes(want) && want !== 'portal' && want !== 'join') go(want); else show('portal');
     if (!LS.get('housie.coach.' + token, false)) { LS.set('housie.coach.' + token, true); showHelp(true); }
   }
 
@@ -308,9 +336,10 @@
     $('waitCount').textContent = n > 1 ? `${n} guests are here so far.` : '';
   }
   function onNewNumber(n) {
-    $('srLive').textContent = `Number ${n}`; // screen-reader users hear every new number
     const m = $('medal');
     m.classList.remove('pop'); void m.offsetWidth; m.classList.add('pop');
+    if (screen !== 'game') return; // numbers are only read out while the guest is looking at Housie
+    $('srLive').textContent = `Number ${n}`; // screen-reader users hear every new number
     if ($('speakOn').checked) speak(n);
   }
   function tick() {
@@ -452,12 +481,13 @@
     }, true);
   }
   let toastTimer = null;
-  function toast(text, bad, ms) {
+  function toast(text, bad, ms, onTap) {
     const root = $('toastRoot');
     root.innerHTML = '';
     const d = document.createElement('div');
-    d.className = 'toast' + (bad ? ' bad' : '');
+    d.className = 'toast' + (bad ? ' bad' : '') + (onTap ? ' tap' : '');
     d.textContent = text;
+    if (onTap) { d.setAttribute('role', 'button'); d.addEventListener('click', () => { root.innerHTML = ''; onTap(); }); }
     root.appendChild(d);
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => { root.innerHTML = ''; }, ms || 3500);
@@ -482,8 +512,9 @@
 
   // ---------- help for first-time phone users (English + Kannada) ----------
   const STEPS = [
-    ['Type your name and tap “Get my ticket”.', 'ನಿಮ್ಮ ಹೆಸರು ಬರೆದು “Get my ticket” ಒತ್ತಿ.'],
-    ['Numbers are called one by one. The big number at the top is the newest one.', 'ಸಂಖ್ಯೆಗಳನ್ನು ಒಂದೊಂದಾಗಿ ಕರೆಯಲಾಗುತ್ತದೆ. ಮೇಲಿನ ದೊಡ್ಡ ಸಂಖ್ಯೆ ಹೊಸದು.'],
+    ['Type your name and tap “Come in”.', 'ನಿಮ್ಮ ಹೆಸರು ಬರೆದು “Come in” ಒತ್ತಿ.'],
+    ['Pick a game: Housie, Kunte Bille or Countdown Stopper. You can play all of them.', 'ಒಂದು ಆಟ ಆರಿಸಿ: ಹೌಸಿ, ಕುಂಟೆಬಿಲ್ಲೆ ಅಥವಾ ಕೌಂಟ್‌ಡೌನ್. ಎಲ್ಲವನ್ನೂ ಆಡಬಹುದು.'],
+    ['In Housie, numbers are called one by one. The big number at the top is the newest one.', 'ಹೌಸಿಯಲ್ಲಿ ಸಂಖ್ಯೆಗಳನ್ನು ಒಂದೊಂದಾಗಿ ಕರೆಯಲಾಗುತ್ತದೆ. ಮೇಲಿನ ದೊಡ್ಡ ಸಂಖ್ಯೆ ಹೊಸದು.'],
     ['Numbers on your ticket turn green by themselves when they are called.', 'ನಿಮ್ಮ ಟಿಕೆಟ್‌ನ ಸಂಖ್ಯೆ ಕರೆದಾಗ ಅದು ತಾನಾಗಿಯೇ ಹಸಿರಾಗುತ್ತದೆ.'],
     ['When a line or the whole ticket is green, tap that prize button.', 'ಒಂದು ಸಾಲು ಅಥವಾ ಇಡೀ ಟಿಕೆಟ್ ಹಸಿರಾದಾಗ, ಆ ಬಹುಮಾನದ ಬಟನ್ ಒತ್ತಿ.'],
   ];
@@ -546,6 +577,7 @@
   }
   $('helpBtn').addEventListener('click', () => showHelp(false));
   $('helpBtn2').addEventListener('click', () => showHelp(false));
+  $('helpBtn3').addEventListener('click', () => showHelp(false));
   $('bigText').addEventListener('change', (e) => { LS.set('housie.big', e.target.checked); document.body.classList.toggle('big', e.target.checked); });
   $('connBtn').addEventListener('click', () => location.reload());
   $('retryBtn').addEventListener('click', () => location.reload());

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#f6f2e9">
-<title>Housie – Shanti's 60th &amp; Swarathmika's 1st Birthday</title>
+<title>Game Time – Shanti's 60th &amp; Swarathmika's 1st Birthday</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Noto+Sans+Kannada:wght@500;700&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
@@ -84,7 +84,7 @@
         </g>
       </svg>
 
-      <h1 class="rise" style="--d:.2s">Housie</h1>
+      <h1 class="rise" style="--d:.2s">Game Time</h1>
       <div class="orn rise" style="--d:.3s" aria-hidden="true"><i></i><b></b><i></i></div>
 
       <div class="occ rise" style="--d:.4s">
@@ -104,12 +104,12 @@
     <form id="joinForm" class="joinCard" autocomplete="off">
       <label for="nameInput">Welcome! Please type your name</label>
       <input id="nameInput" maxlength="20" placeholder="Your name" autocomplete="given-name" autocapitalize="words" required>
-      <button class="btn" id="joinBtn" type="submit">Get my ticket</button>
-      <p class="tiny">One ticket for each person · takes 10 seconds</p>
+      <button class="btn" id="joinBtn" type="submit">Come in</button>
+      <p class="tiny">One name for all the games · takes 10 seconds</p>
       <p class="msg" id="joinMsg"></p>
       <div id="nameChoice" class="nameChoice hidden">
         <p id="nameChoiceText"></p>
-        <button type="button" class="btn small" id="reclaimBtn">That's me, restore my ticket</button>
+        <button type="button" class="btn small" id="reclaimBtn">That's me, let me back in</button>
         <button type="button" class="btn small soft" id="newNameBtn">No, I'm a different person</button>
       </div>
     </form>
@@ -137,11 +137,60 @@
     <div class="foot">Shanti's 60th &amp; Swarathmika's 1st Birthday · Have fun!</div>
   </section>
 
-  <!-- ============ GAME ============ -->
+  <!-- ============ GAMES HOME (after the one login) ============ -->
+  <section id="portal" class="screen hidden">
+    <div class="zari"></div>
+    <div class="gbar"><span class="gwho" id="pWho"></span><button class="helpBtn" id="helpBtn3" type="button">? Help</button></div>
+    <main class="gmain">
+      <h2 class="hi">Namaste, <span id="pHi"></span>! 🙏</h2>
+      <p class="hi2">Pick a game. You can play all of them, and come back here any time.<br><span class="kn">ಒಂದು ಆಟ ಆರಿಸಿ. ಎಲ್ಲವನ್ನೂ ಆಡಬಹುದು, ಇಲ್ಲಿಗೆ ಯಾವಾಗ ಬೇಕಾದರೂ ಮರಳಿ ಬನ್ನಿ.</span></p>
+      <button class="gcard" id="goHousie" type="button">
+        <span class="gic">🎟️</span>
+        <span class="gtx"><b>Housie</b> <i class="kn">ಹೌಸಿ</i><em>Your own ticket. Numbers are called, you tick them off and win prizes.</em></span>
+        <span class="gst" id="stHousie"></span>
+      </button>
+      <button class="gcard" id="goKb" type="button">
+        <span class="gic">👣</span>
+        <span class="gtx"><b>Kunte Bille</b> <i class="kn">ಕುಂಟೆಬಿಲ್ಲೆ</i><em>The hopping game on boxes. Register, and the magic button picks who plays.</em></span>
+        <span class="gst" id="stKb"></span>
+      </button>
+      <button class="gcard" id="goCd" type="button">
+        <span class="gic">⏰</span>
+        <span class="gtx"><b>Countdown Stopper</b> <i class="kn">ಕೌಂಟ್‌ಡೌನ್</i><em>Quick rounds for everyone: stop the clock exactly, or remember colours and numbers.</em></span>
+        <span class="gst" id="stCd"></span>
+      </button>
+      <p class="foot" style="margin-top:22px">With the blessings of Sri. G.A. Narasimha Murthy 🙏<br>Shanti's 60th &amp; Swarathmika's 1st Birthday · Have fun!</p>
+    </main>
+  </section>
+
+  <!-- ============ KUNTE BILLE ============ -->
+  <section id="kb" class="screen hidden">
+    <div class="zari"></div>
+    <div class="gbar"><button class="back" type="button" data-back>← All games</button></div>
+    <main class="gmain">
+      <div class="gtitle"><span class="gic">👣</span><h2>Kunte Bille</h2><p class="kn">ಕುಂಟೆಬಿಲ್ಲೆ</p></div>
+      <p class="gdesc">The traditional hopping game of Karnataka, played on boxes drawn on the ground. Register below. For each round, the magic button picks who plays.<br><span class="kn">ನೆಲದ ಮೇಲೆ ಬರೆದ ಮನೆಗಳಲ್ಲಿ ಕುಂಟುತ್ತಾ ಆಡುವ ಸಾಂಪ್ರದಾಯಿಕ ಆಟ. ಕೆಳಗೆ ಹೆಸರು ನೋಂದಾಯಿಸಿ. ಪ್ರತಿ ಸುತ್ತಿಗೆ ಮ್ಯಾಜಿಕ್ ಬಟನ್ ಆಡುವವರನ್ನು ಆರಿಸುತ್ತದೆ.</span></p>
+      <div class="kbCard" id="kbCard"></div>
+      <div class="kbGroup hidden" id="kbGroup"></div>
+    </main>
+  </section>
+
+  <!-- ============ COUNTDOWN STOPPER ============ -->
+  <section id="cd" class="screen hidden">
+    <div class="zari"></div>
+    <div class="gbar"><button class="back" type="button" data-back>← All games</button><span class="gwho" id="cdPts"></span></div>
+    <main class="gmain">
+      <div class="gtitle"><span class="gic">⏰</span><h2>Countdown Stopper</h2></div>
+      <div class="cdStage" id="cdStage"></div>
+      <div class="cdBoard hidden" id="cdBoard"></div>
+    </main>
+  </section>
+
+  <!-- ============ HOUSIE ============ -->
   <section id="game" class="screen hidden">
     <header id="top">
       <div class="zari thin"></div>
-      <div class="bar"><span>Shanti's 60th &amp; Swarathmika's 1st</span><button class="helpBtn" id="helpBtn" type="button">? Help</button></div>
+      <div class="bar"><button class="back" type="button" data-back>← Games</button><span class="barTitle">Housie</span><button class="helpBtn" id="helpBtn" type="button">? Help</button></div>
       <div class="topRow">
         <div class="medal" id="medal"><span id="curNum">–</span></div>
         <div class="topInfo">
@@ -192,5 +241,6 @@
 <div class="conn hidden" id="conn"><span id="connTxt">Connection lost. Please wait, it reconnects by itself.</span> <button type="button" id="connBtn" class="connBtn hidden">Refresh page</button></div>
 
 <script src="/app.js"></script>
+<script src="/games.js"></script>
 </body>
 </html>
