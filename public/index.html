@@ -187,7 +187,8 @@
 </div>
 
 <div id="overlayRoot"></div>
-<div id="toastRoot"></div>
+<div id="toastRoot" role="status" aria-live="polite"></div>
+<div class="sr" id="srLive" role="status" aria-live="polite"></div>
 <div class="conn hidden" id="conn"><span id="connTxt">Connection lost. Please wait, it reconnects by itself.</span> <button type="button" id="connBtn" class="connBtn hidden">Refresh page</button></div>
 
 <script src="/app.js"></script>

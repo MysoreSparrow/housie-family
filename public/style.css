@@ -181,6 +181,8 @@ main { padding: 16px 14px 40px; max-width: 520px; margin: 0 auto; }
 .cell.blank { background: var(--sage); opacity: .55; }
 .cell.num { background: #fff; color: var(--ink); cursor: pointer; border: 1.5px solid var(--sage-d); transition: transform .12s; }
 .cell.num:active { transform: scale(.92); }
+.cell.num:focus-visible { outline: 3px solid var(--marigold); outline-offset: 1px; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; } /* read out by screen readers, invisible on screen */
 .cell.num.marked { background: var(--teal); border-color: var(--teal); color: #fff; }
 .cell.num.now { animation: glow 1.3s ease-in-out infinite; }
 @keyframes glow { 0%, 100% { box-shadow: 0 0 0 0 rgba(233, 172, 61, .0); border-color: var(--marigold); } 50% { box-shadow: 0 0 0 4px rgba(233, 172, 61, .35); border-color: var(--marigold); } }

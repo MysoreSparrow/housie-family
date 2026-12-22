@@ -199,6 +199,8 @@
         d.className = 'cell num';
         d.textContent = n;
         d.dataset.n = n;
+        d.setAttribute('role', 'button'); d.tabIndex = 0; // usable with a screen reader or keyboard
+        d.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); d.click(); } });
         d.addEventListener('click', () => {
           if (marks.has(n)) marks.delete(n); else marks.add(n);
           LS.set(`housie.marks.${token}.${me.round}`, [...marks]);
@@ -220,6 +222,7 @@
       const n = +d.dataset.n;
       const on = marks.has(n) || (auto && called.has(n));
       d.classList.toggle('marked', on);
+      d.setAttribute('aria-label', `${n}, ${on ? 'marked' : 'not marked'}`);
       d.classList.toggle('now', !!S && S.current === n && S.phase !== 'finished');
       if (on) count++;
     });
@@ -305,6 +308,7 @@
     $('waitCount').textContent = n > 1 ? `${n} guests are here so far.` : '';
   }
   function onNewNumber(n) {
+    $('srLive').textContent = `Number ${n}`; // screen-reader users hear every new number
     const m = $('medal');
     m.classList.remove('pop'); void m.offsetWidth; m.classList.add('pop');
     if ($('speakOn').checked) speak(n);
