@@ -128,6 +128,24 @@ function client() {
   await sleep(1700);
   ok(host.last.host.history.length === 1 && host.last.host.history[0].numbers > 0, 'the game before is remembered in the host\'s "Earlier games"');
 
+  // the game stops after a prize so the host can announce it and hand over the gift, then carries on from the same place
+  host.send({ t: 'setPrizes', ids: ['early5', 'top', 'full1'] }); await sleep(100);
+  host.send({ t: 'setAuto', value: false }); host.send({ t: 'start' }); await sleep(300);
+  ok(host.last.state.phase === 'running' && host.last.state.pauseOnWin === true, 'pausing after each prize is on by default');
+  const mine = a.last.welcome.ticket.flat().filter(Boolean);
+  for (let i = 0; i < 90 && host.last.state.called.filter((n) => mine.includes(n)).length < 5; i++) { host.send({ t: 'callNow' }); await sleep(25); }
+  await sleep(700); // past the claim cooldown
+  a.send({ t: 'claim', prize: 'early5' }); await sleep(500);
+  ok(a.last.claimResult.ok, 'a valid claim wins the prize');
+  ok(host.last.state.phase === 'paused', 'the game pauses by itself once a prize is won');
+  const callsAtPause = host.last.state.called.length;
+  await sleep(300);
+  ok(host.last.state.called.length === callsAtPause, 'no numbers are called while the host hands over the gift');
+  host.send({ t: 'unpause' }); await sleep(250);
+  ok(host.last.state.phase === 'running' && host.last.state.called.length >= callsAtPause, 'the host resumes the same game, with every number kept');
+  host.send({ t: 'setPauseOnWin', value: false }); await sleep(100);
+  ok(host.last.state.pauseOnWin === false, 'the host can switch off pausing after each prize');
+
   // reset everything sends players back to the join screen
   host.send({ t: 'resetAll' }); await sleep(300);
   ok(a.last.needJoin, 'reset sends players back to join');

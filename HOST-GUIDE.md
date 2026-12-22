@@ -10,9 +10,10 @@
 ## Running the game
 - **Start game** when most people have joined. The first number comes after 4 seconds. Guests can still join after it starts.
 - Numbers are called automatically (about every 26 s for a 30 minute game). Change the game length or the seconds between numbers on the host page. For older guests, slower is kinder: try 30 s.
-- **Pause / Resume** any time, for example for announcements.
+- **Pause / Resume** any time, for as long as you like. Nothing limits a pause: no timer ever restarts the game, phones stay connected, and every number already called stays on every ticket. Tap **Resume** and the next number comes about 3 seconds later.
 - **Call next number now** to speed up, or untick **Auto-call** to call every number yourself.
-- When someone wins, the app checks the ticket itself, announces the winner on every phone, and pauses calling for about 12 seconds. The winner is told to show their screen to you.
+- When someone wins, the app checks the ticket itself, shows the winner a celebration screen, tells everyone else who won (a pop-up on every phone), and reads the winner's name aloud from the host phone. The winner is told to show their screen to you.
+- The game then **pauses by itself after every prize** (the tick-box "Pause after every prize" on the host page, on by default) so you can announce the winner and hand over the gift in your own time. Tap **Resume** when you are ready. The winners are listed next to each prize on the host page, first claimer first, and the log shows the time of each claim. Untick the box if you would rather the game carried on by itself (it then waits 12 seconds after a win).
 - If two people complete a prize on the same number, both win it (claims within 4 seconds of each other are shared).
 - The game ends by itself when its last prize is won (normally the second Full House). **End game now** is there if you need it.
 

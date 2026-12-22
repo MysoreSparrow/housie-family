@@ -42,6 +42,7 @@ function initState(keepSettings) {
     prizes: freshPrizes(keepSettings && prev.prizes ? prev.prizes.map((p) => p.id) : null), // a new game keeps the host's choice of prizes
     history: keepSettings ? prev.history || [] : [], // winners of the games before this one
     auto: keepSettings ? prev.auto : true,
+    pauseOnWin: keepSettings ? prev.pauseOnWin !== false : true, // stop after each prize so the host can announce it and hand over the gift
     targetMin: keepSettings ? prev.targetMin : 30,
     intervalSec: keepSettings ? prev.intervalSec : intervalFor(30),
     nextCallAt: 0,
@@ -122,6 +123,7 @@ function publicState() {
     called: S.called,
     current: S.current,
     auto: S.auto,
+    pauseOnWin: S.pauseOnWin !== false, // (a saved game from before this option existed counts as "on")
     intervalSec: S.intervalSec,
     nextInMs: S.phase === 'running' && S.auto && S.nextCallAt ? Math.max(0, S.nextCallAt - now) : null,
     prizes: S.prizes.map((p) => ({ id: p.id, name: p.name, kn: p.kn, won: p.status === 'won', open: p.status === 'open' || now < p.closeAt, winners: p.winners.map((w) => w.name) })),
@@ -169,6 +171,11 @@ function callNumber() {
     setTimeout(() => { if (S.round === round && S.called.length >= 90) finish(); }, 20000);
   }
   return true;
+}
+function pauseGame() {
+  S.phase = 'paused';
+  clearTimeout(timer);
+  S.nextCallAt = 0;
 }
 function finish() {
   if (S.phase === 'finished') return;
@@ -226,9 +233,12 @@ function handleClaim(ws, msg) {
     prize.status = 'won';
     prize.closeAt = now + CLAIM_WINDOW_MS;
     if (S.phase === 'running' && S.auto && S.nextCallAt) schedule(Math.max(S.nextCallAt - now, HOLD_MS));
+    const round = S.round;
     setTimeout(() => {
-      pushState();
+      if (S.round !== round) return; // the host has already moved on to another game
       if (S.prizes[S.prizes.length - 1].status === 'won') finish(); // the last prize of this game has gone: game over
+      else if (S.pauseOnWin !== false && S.phase === 'running') pauseGame(); // time to announce it and hand over the gift; the host taps Resume
+      pushState();
     }, CLAIM_WINDOW_MS + 60);
   }
   prize.winners.push({ token: p.token, name: p.name });
@@ -250,9 +260,7 @@ function hostCommand(ws, msg) {
       break;
     case 'pause':
       if (S.phase !== 'running') return;
-      S.phase = 'paused';
-      clearTimeout(timer);
-      S.nextCallAt = 0;
+      pauseGame();
       pushState();
       break;
     case 'unpause': // (named apart from the guests' "resume", which restores a ticket)
@@ -267,6 +275,10 @@ function hostCommand(ws, msg) {
     case 'setAuto':
       S.auto = !!msg.value;
       if (S.phase === 'running') schedule(S.auto ? S.intervalSec * 1000 : 0);
+      pushState();
+      break;
+    case 'setPauseOnWin':
+      S.pauseOnWin = !!msg.value;
       pushState();
       break;
     case 'setInterval': {

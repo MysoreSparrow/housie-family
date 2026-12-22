@@ -32,7 +32,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
   // host
   let hostWs, hostState = null;
-  hostWs = await open((ws, m) => { if (m.t === 'state') hostState = m; });
+  hostWs = await open((ws, m) => { if (m.t === 'state') { hostState = m; if (m.phase === 'paused') setTimeout(() => ws.send(JSON.stringify({ t: 'unpause' })), 30); } }); // the game pauses after every prize; this host taps Resume at once
   hostWs.send(JSON.stringify({ t: 'hostAuth', pin: 'wrong' }));
   hostWs.send(JSON.stringify({ t: 'hostAuth', pin: PIN }));
 

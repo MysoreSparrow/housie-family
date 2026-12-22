@@ -60,6 +60,7 @@
     $('hPhase').textContent = { lobby: 'Waiting to start', running: 'Game running', paused: 'Paused', finished: 'Game over' }[S.phase];
     $('hCount').textContent = S.called.length;
     $('hAuto').checked = S.auto;
+    $('hPauseWin').checked = S.pauseOnWin;
     $('bStart').textContent = S.phase === 'finished' ? 'Next game (new tickets)' : 'Start game';
     $('bStart').disabled = S.phase !== 'lobby' && S.phase !== 'finished';
     $('bPause').textContent = S.phase === 'paused' ? 'Resume' : 'Pause';
@@ -141,6 +142,7 @@
         const left = Math.max(0, Math.ceil((S.nextInMs - (Date.now() - stateAt)) / 1000));
         t = `Next number in ${left}s`;
       } else if (S.phase === 'running') t = 'Manual mode: tap "Call next number"';
+      else if (S.phase === 'paused') t = 'Paused. Tap Resume when you are ready.';
       $('hNext').textContent = t;
       if ((S.phase === 'running' || S.phase === 'paused') && H) {
         const remaining = Math.max(0, H.expectedCalls - S.called.length);
@@ -159,6 +161,7 @@
   $('bPause').onclick = () => send({ t: S && S.phase === 'paused' ? 'unpause' : 'pause' });
   $('bCall').onclick = () => send({ t: 'callNow' });
   $('hAuto').onchange = (e) => send({ t: 'setAuto', value: e.target.checked });
+  $('hPauseWin').onchange = (e) => send({ t: 'setPauseOnWin', value: e.target.checked });
   $('bTarget').onclick = () => send({ t: 'setTarget', value: +$('tMin').value });
   $('bSec').onclick = () => send({ t: 'setInterval', value: +$('tSec').value });
   $('bFinish').onclick = () => { if (ask('End this game now? Prizes nobody has won yet stay unawarded. Afterwards you can start the next game.')) send({ t: 'finish' }); };

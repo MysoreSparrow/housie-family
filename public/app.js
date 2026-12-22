@@ -261,7 +261,7 @@
     const phaseText = {
       lobby: 'Waiting for the host to start…',
       running: 'Game on!',
-      paused: 'Game paused for a moment',
+      paused: 'Paused. Back in a moment 🎁',
       finished: 'Game over. Thank you for playing! 🙏',
     }[S.phase];
     $('statusLine').textContent = phaseText;
