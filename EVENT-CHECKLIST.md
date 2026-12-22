@@ -18,7 +18,8 @@
 
 ## 2–3 days before
 - [ ] Run `npm run qr -- https://your-address` and print `qr-poster.html` (1 large) and `guest-sheet.html` (one per table, plus spares). Scan the printed QR with a phone to prove it works. Check the print preview of the guest sheet: if it spills onto a second page, choose "Fit to page" (or a smaller scale) so it stays one sheet.
-- [ ] Put the host PIN somewhere safe (not on the poster).
+- [ ] Print `RUN-OF-SHOW.html` (two pages: Chrome, Ctrl+P, tick "Background graphics", "Fit to page") for the host, and a second copy for the helper who sits next to the host. Decide the order of the evening on it; the blocks can be swapped, shortened or dropped.
+- [ ] Put the host PIN somewhere safe (not on the poster, and not on the run of show).
 - [ ] Charge devices. Bring a power bank for the host phone and a charging cable.
 - [ ] Optional: send the link in the family WhatsApp group the day before so some people can try it at home.
 
@@ -43,5 +44,5 @@
 | Render has an outage | Rare. Keep the host's phone with the Render dashboard open. As a fallback, paper tambola. |
 | A guest does not want to type in English | Names can be typed in Kannada. The keyboard language is their phone's choice. |
 | Prank names | Use **Remove** on the **Guests** tab of the host page. |
-| A guest's phone is very slow or old | Countdown Stopper times the tap on the phone itself, so a slow phone can be a few hundredths late. Use **Easy** (tenths of a second) for the rounds that matter, or the colour and number rounds. |
+| A guest's phone is very slow or old | Countdown Stopper times the tap on the phone itself, so a slow phone can be a few hundredths late. **Easy** (tenths of a second) is the default for exactly this reason. Keep **Normal** for a final round only, or use the colour and number rounds. |
 | The host gets distracted | The game keeps running by itself. Put a helper next to the host. |

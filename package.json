@@ -12,7 +12,8 @@
     "test:persist": "node test/persist.js",
     "test:games": "node test/games.js",
     "test:portal": "node test/portal.js 300",
-    "test:chaos": "node test/chaos.js 300"
+    "test:chaos": "node test/chaos.js 300",
+    "test:evening": "node test/evening.js 300"
   },
   "engines": { "node": ">=22" },
   "dependencies": {

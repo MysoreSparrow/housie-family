@@ -131,6 +131,16 @@ async function guest(name) {
   const result = (c) => c.last.cdResult;
   const press = async (c, ms) => { await sleep(ms); c.send({ t: 'cdStop', rid: round(c).id, ms }); };
 
+  host.send({ t: 'cdStart', kind: 'stop', practice: true }); // no level chosen: it must be Easy (tenths of a second), the fair choice for a crowd
+  await waitFor(() => P.every((c) => round(c)));
+  ok(round(p0).level === 'easy' && round(p0).params.step === 100, 'a round started with no level chosen is Easy (tenths of a second)');
+  host.send({ t: 'cdEnd' }); await waitFor(() => P.every((c) => result(c)));
+  P.forEach((c) => { c.last.cdRound = null; c.last.cdResult = null; });
+  host.send({ t: 'cdStart', kind: 'stop', level: 'junk' }); await waitFor(() => P.every((c) => round(c)));
+  ok(round(p0).level === 'easy', 'an unknown level is treated as Easy');
+  host.send({ t: 'cdEnd' }); await waitFor(() => P.every((c) => result(c)));
+  P.forEach((c) => { c.last.cdRound = null; c.last.cdResult = null; });
+
   host.send({ t: 'cdStart', kind: 'stop', level: 'normal' });
   await waitFor(() => P.every((c) => round(c)));
   const r1 = round(p0), { S, T, step } = r1.params, E = (S - T) * 1000;

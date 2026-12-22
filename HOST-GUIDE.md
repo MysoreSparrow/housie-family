@@ -1,5 +1,7 @@
 # Host quick guide (keep this open on the day)
 
+> **Print `RUN-OF-SHOW.html` as well** (open it in Chrome, Ctrl+P, "Background graphics", "Fit to page"). It is the order of the evening, what to press, what to say and what to do when something goes wrong, on two pages. This guide has the detail behind it.
+
 ## Before guests arrive
 1. Open `<your address>/host` on your phone or laptop and enter the host PIN.
 2. Tick **Speak numbers on this device**, then turn the volume up. Connect to a speaker if you can.
@@ -18,14 +20,14 @@ Guests scan the QR, type their name **once**, and land on a games home with a ca
 5. The rounds so far are listed under **Earlier rounds**.
 
 ## Countdown Stopper (quick rounds, one after another)
-1. On the **Countdown** tab choose a **Level** (Easy / Normal / Hard) and tick **Practice round** if you want a round that scores nothing. Start with one practice round so guests learn it.
+1. On the **Countdown** tab the **Level** starts on **Easy** (Normal / Hard are there when you want a harder round). Tick **Practice round** if you want a round that scores nothing. Start with one practice round so guests learn it.
 2. Press one of three buttons, and every phone shows the round straight away:
    - **Stop the clock**: a random target number is given, the clock counts down, and guests tap one big STOP button exactly when the clock shows the target. Easy counts in tenths of a second, Normal and Hard in hundredths. Hard hides the digits near the end.
    - **Colour order**: 3 / 4 / 5 coloured shapes flash (Easy / Normal / Hard). Guests then tap them in the same order. Each colour also has a shape and a name, so colour-blind guests can play.
    - **Number order**: the same with digits.
 3. The round closes by itself (or press **End this round now**). The phone shows the result, your phone speaks the champion's name if "Speak" is ticked, and the **Leaderboard** is updated.
 4. **Points:** the round champion gets 3, everyone else who was exact or correct gets 1. If nobody stops exactly, the closest guest is the champion. In memory rounds the fastest correct answer is the champion. **Reset the scores** starts the table afresh.
-5. Winning an exact stop at hundredths is hard on purpose (only a few guests in a crowd manage it). If you want more winners, use Easy.
+5. Winning an exact stop at hundredths (Normal) is hard on purpose: only a handful of guests in a crowd manage it. At Easy (tenths) dozens do, so many guests get a point. Use Normal for a "final".
 
 ## Running Housie
 - **Start game** when most people have joined. The first number comes after 4 seconds. Guests can still join after it starts.

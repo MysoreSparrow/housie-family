@@ -93,7 +93,7 @@ function createGames({ players, wss, send, FAST, save, saveNow, markDirty }) {
   // ============ Countdown Stopper ============
   const CD = { rid: 0, round: null, timer: null, scores: new Map() }; // scores: token -> { pts, champs }
   const cdOpen = () => CD.round && !CD.round.closed;
-  const level = (v) => (['easy', 'normal', 'hard'].includes(v) ? v : 'normal');
+  const level = (v) => (['easy', 'normal', 'hard'].includes(v) ? v : 'easy'); // Easy when nothing is said: tenths of a second give a crowd plenty of exact stops
   const fmt = (ms, step) => (Math.floor(ms / step) * step / 1000).toFixed(step === 100 ? 1 : 2);
 
   function makeRound(kind, lv, practice) {
