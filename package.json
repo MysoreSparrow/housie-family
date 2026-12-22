@@ -9,7 +9,8 @@
     "qr": "node scripts/make-qr.js",
     "test": "node test/sim.js 300",
     "test:edge": "node test/edge.js",
-    "test:persist": "node test/persist.js"
+    "test:persist": "node test/persist.js",
+    "test:chaos": "node test/chaos.js 300"
   },
   "engines": { "node": ">=18" },
   "dependencies": {

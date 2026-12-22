@@ -67,6 +67,10 @@ function client() {
   for (let i = 0; i < 40; i++) host.send({ t: 'callNow' });
   await sleep(400);
   ok(host.last.state.called.length === 40 && new Set(host.last.state.called).size === 40, '40 distinct numbers called');
+  host.send({ t: 'pause' }); await sleep(150);
+  ok(host.last.state.phase === 'paused', 'host can pause');
+  host.send({ t: 'unpause' }); await sleep(150);
+  ok(host.last.state.phase === 'running', 'host can resume after a pause');
   const late = await client();
   ok(late.last.hello.phase === 'running' && late.last.hello.called === 40, 'late joiner is told a game is already under way');
   late.send({ t: 'join', name: 'Latecomer' }); await sleep(150);

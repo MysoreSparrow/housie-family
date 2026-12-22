@@ -115,7 +115,7 @@
     $('game').classList.add('hidden');
     $('join').classList.remove('hidden');
     $('joinBtn').disabled = false;
-    $('nameInput').value = LS.get('housie.name', '') || '';
+    if (!$('nameInput').value) $('nameInput').value = LS.get('housie.name', '') || ''; // never wipe what they are typing
   }
   $('joinForm').addEventListener('submit', (e) => {
     e.preventDefault();
@@ -123,6 +123,7 @@
     if (!name) { $('joinMsg').textContent = 'Please type your name.'; return; }
     if (!ws || ws.readyState !== 1) { $('joinMsg').textContent = 'Connecting… please try again in a moment.'; return; }
     $('joinMsg').textContent = '';
+    $('nameChoice').classList.add('hidden');
     $('joinBtn').disabled = true;
     pendingName = name;
     send({ t: 'join', name, token: token || undefined });
@@ -147,6 +148,7 @@
   }
 
   function showGame() {
+    const wasJoined = joined; // a reconnect must not yank the page back to the top
     joined = true;
     $('join').classList.add('hidden');
     $('game').classList.remove('hidden');
@@ -155,7 +157,7 @@
     $('speakOn').checked = LS.get('housie.speak', false);
     $('bigText').checked = LS.get('housie.big', false);
     document.body.classList.toggle('big', $('bigText').checked);
-    window.scrollTo(0, 0);
+    if (!wasJoined) window.scrollTo(0, 0);
     keepAwake();
     if (S) { paintTop(); paintPrizes(); }
     if (!LS.get('housie.coach.' + token, false)) { LS.set('housie.coach.' + token, true); showHelp(true); }
@@ -284,6 +286,8 @@
         status = '🏆 ' + (p.winners.length > 2 ? `${p.winners[0]} +${p.winners.length - 1}` : p.winners.join(', '));
       } else if (p.id === 'full2' && !full1.won) {
         cls += ' locked'; status = 'After Full House';
+      } else if (p.id === 'full2' && full1.winners.includes(me.name)) {
+        cls += ' locked'; status = 'You won Full House already';
       } else if (!live) {
         cls += ' locked'; status = S.phase === 'finished' ? 'Closed' : 'Not started';
       } else if (mine) {

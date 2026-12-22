@@ -2,7 +2,7 @@
   'use strict';
   const $ = (id) => document.getElementById(id);
   let ws = null, S = null, H = null, stateAt = 0, authed = false, pin = sessionStorage.getItem('housie.pin') || '';
-  let lastLen = null, delay = 400;
+  let lastLen = null, delay = 400, hostSeq = null;
   const send = (o) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); };
 
   function connect() {
@@ -24,6 +24,15 @@
       S = m; stateAt = Date.now();
       if (lastLen !== null && m.called.length === lastLen + 1 && $('hSpeak').checked) speak(m.current);
       lastLen = m.called.length;
+      // announce winners aloud so the whole room hears who won
+      if (hostSeq === null) hostSeq = m.event ? m.event.seq : 0;
+      else if (m.event && m.event.seq > hostSeq) {
+        hostSeq = m.event.seq;
+        if ($('hSpeak').checked) {
+          if (m.event.kind === 'win') speak(`${m.event.prize}! Won by ${m.event.names.join(' and ')}. Congratulations!`, true);
+          else if (m.event.kind === 'end') speak('The game is over. Thank you all for playing!', true);
+        }
+      }
       paint();
     } else if (m.t === 'host') {
       H = m; paintHost();
@@ -124,7 +133,7 @@
 
   const ask = (msg) => confirm(msg);
   $('bStart').onclick = () => send({ t: 'start' });
-  $('bPause').onclick = () => send({ t: S && S.phase === 'paused' ? 'resume' : 'pause' });
+  $('bPause').onclick = () => send({ t: S && S.phase === 'paused' ? 'unpause' : 'pause' });
   $('bCall').onclick = () => send({ t: 'callNow' });
   $('hAuto').onchange = (e) => send({ t: 'setAuto', value: e.target.checked });
   $('bTarget').onclick = () => send({ t: 'setTarget', value: +$('tMin').value });

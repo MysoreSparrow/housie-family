@@ -30,6 +30,7 @@ If you don't set HOST_PIN, a random PIN is printed in the console.
 npm test            # 300 simulated phones play a whole game
 npm run test:edge   # edge cases: late joiners, same names, PIN lockout, new rounds, bad input
 npm run test:persist # crash and restart recovery
+npm run test:chaos  # 300 phones constantly dropping and reconnecting, a server crash mid-game, a flaky host
 ```
 
 ## Deploy for the event

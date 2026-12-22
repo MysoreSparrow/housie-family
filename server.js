@@ -59,7 +59,7 @@ function load() {
       S = d.S;
       if (S.phase === 'running') S.phase = 'paused';
       S.nextCallAt = 0;
-      for (const p of d.players || []) players.set(p.token, { ...p, id: p.id || nextId(), lastClaim: 0, sockets: 0 });
+      for (const p of d.players || []) players.set(p.token, { ...p, id: p.id || nextId(), lastClaim: 0 });
       for (const p of players.values()) idCounter = Math.max(idCounter, p.id);
       console.log(`Restored game: round ${S.round}, ${players.size} players, ${S.called.length} numbers called`);
     }
@@ -76,7 +76,7 @@ function saveNow() {
 }
 function save() {
   if (saveTimer) return;
-  saveTimer = setTimeout(() => { saveTimer = null; saveNow(); }, 1500);
+  saveTimer = setTimeout(() => { saveTimer = null; saveNow(); }, 250);
 }
 // keep the game safe if the host machine restarts or crashes
 for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => { saveNow(); process.exit(0); });
@@ -87,12 +87,13 @@ load();
 // ---------- http ----------
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.json': 'application/json' };
 const server = http.createServer((req, res) => {
-  let url = decodeURIComponent((req.url || '/').split('?')[0]);
+  let url;
+  try { url = decodeURIComponent((req.url || '/').split('?')[0]); } catch { res.writeHead(400); return res.end('Bad request'); }
   if (url === '/health') { res.writeHead(200); return res.end('ok'); }
   if (url === '/') url = '/index.html';
   if (url === '/host') url = '/host.html';
   const file = path.normalize(path.join(PUBLIC_DIR, url));
-  if (!file.startsWith(PUBLIC_DIR)) { res.writeHead(403); return res.end(); }
+  if (!file.startsWith(PUBLIC_DIR + path.sep)) { res.writeHead(403); return res.end(); }
   fs.readFile(file, (err, buf) => {
     if (err) { res.writeHead(404, { 'Content-Type': 'text/plain' }); return res.end('Not found'); }
     const ext = path.extname(file);
@@ -125,9 +126,10 @@ function publicState() {
   };
 }
 function hostInfo() {
-  let online = 0;
-  for (const p of players.values()) if (p.sockets > 0) online++;
-  const list = [...players.values()].map((p) => ({ id: p.id, name: p.name, online: p.sockets > 0, late: (p.joinedAt || 0) > 0 }));
+  const live = new Set();
+  for (const c of wss.clients) if (c.token && c.readyState === 1) live.add(c.token);
+  const list = [...players.values()].map((p) => ({ id: p.id, name: p.name, online: live.has(p.token), late: (p.joinedAt || 0) > 0 }));
+  const online = list.filter((p) => p.online).length;
   return { t: 'host', players: players.size, online, list, log: S.log.slice(-40), targetMin: S.targetMin, expectedCalls: EXPECTED_CALLS, holdSec: HOLD_MS / 1000 };
 }
 let hostDirty = false;
@@ -157,6 +159,7 @@ function callNumber() {
   S.called.push(n);
   S.current = n;
   schedule(S.intervalSec * 1000);
+  saveNow(); // a number phones have seen must survive a crash
   pushState();
   if (S.called.length >= 90) { // every number is out: close the game after a short grace period
     const round = S.round;
@@ -185,7 +188,8 @@ function uniqueName(name, token) {
 }
 
 function welcome(ws, p) {
-  ws.token = p.token;
+  ws.token = p.token; // "online" is worked out from open sockets, so it can never drift
+  hostDirty = true;
   send(ws, { t: 'welcome', token: p.token, name: p.name, ticket: p.ticket, round: S.round, joinedAt: p.joinedAt || 0 });
   send(ws, publicState());
 }
@@ -199,7 +203,7 @@ function handleClaim(ws, msg) {
   if (S.phase === 'lobby') return reply(false, 'The game has not started yet.');
   if (S.phase === 'finished') return reply(false, 'The game is over. Thank you for playing!');
   const now = Date.now();
-  if (now - p.lastClaim < 2500) return reply(false, 'Please wait a momentâ€¦');
+  if (now - p.lastClaim < 2500) return reply(false, 'Please wait a moment…');
   p.lastClaim = now;
   if (prize.id === 'full2') {
     const f1 = S.prizes.find((x) => x.id === 'full1');
@@ -229,6 +233,7 @@ function handleClaim(ws, msg) {
   S.event = { seq: ++S.seq, kind: 'win', prize: prize.name, names: prize.winners.map((w) => w.name) };
   addLog(`${p.name} won ${prize.name}`, true);
   reply(true, `Congratulations! You won ${prize.name}!`);
+  saveNow(); // never lose an announced win
   pushState();
 }
 
@@ -238,7 +243,7 @@ function hostCommand(ws, msg) {
       if (S.phase !== 'lobby') return;
       S.phase = 'running';
       S.startedAt = Date.now();
-      schedule(4000);
+      schedule(FAST ? 200 : 4000);
       pushState();
       break;
     case 'pause':
@@ -248,10 +253,10 @@ function hostCommand(ws, msg) {
       S.nextCallAt = 0;
       pushState();
       break;
-    case 'resume':
+    case 'unpause': // (named apart from the guests' "resume", which restores a ticket)
       if (S.phase !== 'paused') return;
       S.phase = 'running';
-      schedule(3000);
+      schedule(FAST ? 100 : 3000);
       pushState();
       break;
     case 'callNow':
@@ -329,38 +334,22 @@ wss.on('connection', (ws, req) => {
         const name = sanitizeName(msg.name);
         if (!name) return send(ws, { t: 'joinError', msg: 'Please enter your name.' });
         if (typeof msg.token === 'string' && players.has(msg.token)) { // same person re-joining
-          const p = players.get(msg.token);
-          ws.token = p.token;
-          p.sockets++;
-          ws.counted = true;
-          hostDirty = true;
-          return welcome(ws, p);
+          return welcome(ws, players.get(msg.token));
         }
         // same name already in the game (e.g. the guest opened the link in a different browser)?
         const same = [...players.values()].find((x) => x.name.toLowerCase() === name.toLowerCase());
         if (same && !msg.mode) return send(ws, { t: 'nameTaken', name: same.name });
-        if (same && msg.mode === 'reclaim') {
-          ws.token = same.token;
-          same.sockets++;
-          ws.counted = true;
-          hostDirty = true;
-          return welcome(ws, same);
-        }
+        if (same && msg.mode === 'reclaim') return welcome(ws, same);
         if (players.size >= MAX_PLAYERS) return send(ws, { t: 'joinError', msg: 'Sorry, the game is full.' });
         const token = crypto.randomBytes(12).toString('hex');
-        const p = { id: nextId(), token, name: uniqueName(name, token), ticket: makeTicket(), joinedAt: S.called.length, lastClaim: 0, sockets: 1 };
+        const p = { id: nextId(), token, name: uniqueName(name, token), ticket: makeTicket(), joinedAt: S.called.length, lastClaim: 0 };
         players.set(token, p);
-        ws.counted = true;
-        hostDirty = true;
         save();
         return welcome(ws, p);
       }
       case 'resume': {
         const p = typeof msg.token === 'string' && players.get(msg.token);
         if (!p) return send(ws, { t: 'needJoin' });
-        p.sockets++;
-        ws.counted = true;
-        hostDirty = true;
         return welcome(ws, p);
       }
       case 'claim':
@@ -393,13 +382,7 @@ wss.on('connection', (ws, req) => {
         if (ws.isHost) hostCommand(ws, msg);
     }
   });
-  ws.on('close', () => {
-    if (ws.counted && ws.token) {
-      const p = players.get(ws.token);
-      if (p && p.sockets > 0) p.sockets--;
-      hostDirty = true;
-    }
-  });
+  ws.on('close', () => { hostDirty = true; });
   ws.on('error', () => {});
   send(ws, { t: 'hello', phase: S.phase, called: S.called.length });
 });
