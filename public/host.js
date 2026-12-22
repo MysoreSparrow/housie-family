@@ -60,14 +60,26 @@
     $('hPhase').textContent = { lobby: 'Waiting to start', running: 'Game running', paused: 'Paused', finished: 'Game over' }[S.phase];
     $('hCount').textContent = S.called.length;
     $('hAuto').checked = S.auto;
-    $('bStart').disabled = S.phase !== 'lobby';
+    $('bStart').textContent = S.phase === 'finished' ? 'Next game (new tickets)' : 'Start game';
+    $('bStart').disabled = S.phase !== 'lobby' && S.phase !== 'finished';
     $('bPause').textContent = S.phase === 'paused' ? 'Resume' : 'Pause';
     $('bPause').disabled = S.phase !== 'running' && S.phase !== 'paused';
     $('bCall').disabled = S.phase !== 'running' && S.phase !== 'paused';
     $('bFinish').disabled = S.phase === 'finished';
     if (document.activeElement !== $('tSec')) $('tSec').value = S.intervalSec;
     const box = $('hPrizes'); box.innerHTML = '';
-    S.prizes.forEach((p) => {
+    $('prizeHint').classList.toggle('hidden', S.phase !== 'lobby');
+    if (S.phase === 'lobby' && H && H.allPrizes) { // before the game: tick the prizes you have
+      const on = new Set(S.prizes.map((p) => p.id));
+      H.allPrizes.forEach((p) => {
+        const l = document.createElement('label'); l.className = 'hostPrize'; l.style.justifyContent = 'flex-start';
+        const c = document.createElement('input'); c.type = 'checkbox'; c.checked = on.has(p.id); c.dataset.id = p.id;
+        c.style.cssText = 'width:20px;height:20px;margin-right:10px';
+        c.onchange = () => send({ t: 'setPrizes', ids: [...box.querySelectorAll('input:checked')].map((x) => x.dataset.id) });
+        const s = document.createElement('span'); s.textContent = p.name;
+        l.append(c, s); box.appendChild(l);
+      });
+    } else S.prizes.forEach((p) => {
       const d = document.createElement('div'); d.className = 'hostPrize';
       const a = document.createElement('span'); a.textContent = p.name;
       const b = document.createElement('span'); b.textContent = p.winners.length ? '🏆 ' + p.winners.join(', ') : '–';
@@ -86,6 +98,17 @@
     $('hOnline').textContent = H.online;
     if (document.activeElement !== $('tMin')) $('tMin').value = H.targetMin;
     paintPlayers();
+    if (S && S.phase === 'lobby') paint(); // the prize tick-boxes need the list of all prizes that arrives here
+    $('hHistPanel').classList.toggle('hidden', !H.history.length);
+    const hist = $('hHist'); hist.innerHTML = '';
+    H.history.slice().reverse().forEach((g) => {
+      const d = document.createElement('div'); d.style.cssText = 'margin-bottom:12px;line-height:1.45';
+      const t = document.createElement('b'); t.textContent = `Game ${g.round}` + (g.over ? '' : ' (ended early)') + ` · ${g.numbers} numbers`;
+      d.appendChild(t);
+      if (!g.prizes.length) d.appendChild(document.createElement('div')).textContent = 'No winners';
+      g.prizes.forEach((p) => { const r = document.createElement('div'); r.textContent = `${p.name}: ${p.winners.join(', ')}`; d.appendChild(r); });
+      hist.appendChild(d);
+    });
     const box = $('hLog'); box.innerHTML = '';
     if (!H.log.length) box.textContent = 'No claims yet.';
     H.log.slice().reverse().forEach((l) => {
@@ -132,14 +155,14 @@
   }
 
   const ask = (msg) => confirm(msg);
-  $('bStart').onclick = () => send({ t: 'start' });
+  $('bStart').onclick = () => send({ t: S && S.phase === 'finished' ? 'newRound' : 'start' });
   $('bPause').onclick = () => send({ t: S && S.phase === 'paused' ? 'unpause' : 'pause' });
   $('bCall').onclick = () => send({ t: 'callNow' });
   $('hAuto').onchange = (e) => send({ t: 'setAuto', value: e.target.checked });
   $('bTarget').onclick = () => send({ t: 'setTarget', value: +$('tMin').value });
   $('bSec').onclick = () => send({ t: 'setInterval', value: +$('tSec').value });
-  $('bFinish').onclick = () => { if (ask('End the game now?')) send({ t: 'finish' }); };
-  $('bRound').onclick = () => { if (ask('Start a new round? Everyone gets a fresh ticket and all numbers are cleared.')) send({ t: 'newRound' }); };
+  $('bFinish').onclick = () => { if (ask('End this game now? Prizes nobody has won yet stay unawarded. Afterwards you can start the next game.')) send({ t: 'finish' }); };
+  $('bRound').onclick = () => { if (ask('Abandon this game and start a new one? Everyone gets a fresh ticket and the numbers are cleared. The winners so far are saved under "Earlier games".')) send({ t: 'newRound' }); };
   $('bReset').onclick = () => { if (ask('Reset EVERYTHING? All players will have to join again.')) send({ t: 'resetAll' }); };
 
   // keep the host screen awake so spoken numbers never stop, and reconnect quickly after a signal drop

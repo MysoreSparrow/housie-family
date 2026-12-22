@@ -25,7 +25,7 @@ const SECONDS_PER_PRIZE_PAUSE = 12;
 
 
 // ---------- state ----------
-const freshPrizes = () => PRIZES.map((p) => ({ id: p.id, name: p.name, kn: p.kn, status: 'open', winners: [], closeAt: 0 }));
+const freshPrizes = (ids) => PRIZES.filter((p) => !ids || ids.includes(p.id)).map((p) => ({ id: p.id, name: p.name, kn: p.kn, status: 'open', winners: [], closeAt: 0 }));
 const intervalFor = (min) => Math.max(MIN_INTERVAL, Math.min(60, Math.round((min * 60 - PRIZES.length * SECONDS_PER_PRIZE_PAUSE) / EXPECTED_CALLS)));
 
 let S;
@@ -39,7 +39,8 @@ function initState(keepSettings) {
     phase: 'lobby', // lobby | running | paused | finished
     called: [],
     current: null,
-    prizes: freshPrizes(),
+    prizes: freshPrizes(keepSettings && prev.prizes ? prev.prizes.map((p) => p.id) : null), // a new game keeps the host's choice of prizes
+    history: keepSettings ? prev.history || [] : [], // winners of the games before this one
     auto: keepSettings ? prev.auto : true,
     targetMin: keepSettings ? prev.targetMin : 30,
     intervalSec: keepSettings ? prev.intervalSec : intervalFor(30),
@@ -57,6 +58,7 @@ function load() {
     const d = JSON.parse(fs.readFileSync(STATE_FILE, 'utf8'));
     if (d && d.S) {
       S = d.S;
+      S.history = S.history || [];
       if (S.phase === 'running') S.phase = 'paused';
       S.nextCallAt = 0;
       for (const p of d.players || []) players.set(p.token, { ...p, id: p.id || nextId(), lastClaim: 0 });
@@ -116,6 +118,7 @@ function publicState() {
     t: 'state',
     round: S.round,
     phase: S.phase,
+    players: players.size, // "42 guests are here" on the waiting screen
     called: S.called,
     current: S.current,
     auto: S.auto,
@@ -130,7 +133,7 @@ function hostInfo() {
   for (const c of wss.clients) if (c.token && c.readyState === 1) live.add(c.token);
   const list = [...players.values()].map((p) => ({ id: p.id, name: p.name, online: live.has(p.token), late: (p.joinedAt || 0) > 0 }));
   const online = list.filter((p) => p.online).length;
-  return { t: 'host', players: players.size, online, list, log: S.log.slice(-40), targetMin: S.targetMin, expectedCalls: EXPECTED_CALLS, holdSec: HOLD_MS / 1000 };
+  return { t: 'host', players: players.size, online, list, history: S.history, allPrizes: PRIZES.map((p) => ({ id: p.id, name: p.name })), log: S.log.slice(-40), targetMin: S.targetMin, expectedCalls: EXPECTED_CALLS, holdSec: HOLD_MS / 1000 };
 }
 let hostDirty = false;
 function pushState() { broadcast(publicState()); hostDirty = true; save(); }
@@ -225,8 +228,7 @@ function handleClaim(ws, msg) {
     if (S.phase === 'running' && S.auto && S.nextCallAt) schedule(Math.max(S.nextCallAt - now, HOLD_MS));
     setTimeout(() => {
       pushState();
-      const f2 = S.prizes.find((x) => x.id === 'full2');
-      if (f2.status === 'won') finish();
+      if (S.prizes[S.prizes.length - 1].status === 'won') finish(); // the last prize of this game has gone: game over
     }, CLAIM_WINDOW_MS + 60);
   }
   prize.winners.push({ token: p.token, name: p.name });
@@ -287,9 +289,20 @@ function hostCommand(ws, msg) {
     case 'finish':
       finish();
       break;
+    case 'setPrizes': { // which prizes this game has: only before it starts
+      if (S.phase !== 'lobby' || !Array.isArray(msg.ids)) return;
+      let ids = PRIZES.map((p) => p.id).filter((id) => msg.ids.includes(id));
+      if (!ids.includes('full1')) ids = ids.filter((id) => id !== 'full2'); // the second Full House only follows the first
+      if (!ids.length) return;
+      S.prizes = freshPrizes(ids);
+      pushState();
+      break;
+    }
     case 'newRound': {
       clearTimeout(timer);
+      const done = S.called.length ? { round: S.round, numbers: S.called.length, over: S.phase === 'finished', prizes: S.prizes.filter((p) => p.winners.length).map((p) => ({ name: p.name, winners: p.winners.map((w) => w.name) })) } : null;
       initState(true);
+      if (done) S.history.push(done); // winners are never lost when the next game starts
       for (const p of players.values()) { p.ticket = makeTicket(); p.joinedAt = 0; }
       for (const c of wss.clients) if (c.token && players.has(c.token)) welcome(c, players.get(c.token));
       pushState();

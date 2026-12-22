@@ -20,7 +20,7 @@
     <div class="landHero">
       <!-- soft rangoli ring behind the lotus, and a few drifting petals (pure CSS, switched off for people who prefer less motion) -->
       <svg class="mandala" viewBox="-150 -150 300 300" aria-hidden="true">
-        <g fill="none" stroke="#2f7f73" stroke-width="1">
+        <g fill="none" stroke="#d19a2f" stroke-width="1">
           <circle r="140"/><circle r="118" stroke-dasharray="2 7"/><circle r="92"/><circle r="64" stroke-dasharray="3 6"/>
           <path transform="rotate(0)" d="M0-92C-16-112-16-134 0-148C16-134 16-112 0-92Z"/>
           <path transform="rotate(22.5)" d="M0-92C-16-112-16-134 0-148C16-134 16-112 0-92Z"/>
@@ -44,7 +44,20 @@
       <i class="fp" style="--x:46%;--s:10px;--t:17s;--dl:-5s"></i><i class="fp" style="--x:68%;--s:9px;--t:21s;--dl:-12s"></i>
       <i class="fp" style="--x:86%;--s:12px;--t:16s;--dl:-7s"></i><i class="fp" style="--x:95%;--s:8px;--t:23s;--dl:-15s"></i>
 
-      <p class="invoke rise" style="--d:.05s"><span>ಶ್ರೀ ಗಣೇಶಾಯ ನಮಃ</span></p>
+      <p class="invoke rise" style="--d:.05s"><span>
+        <svg class="lion" viewBox="0 0 24 24" aria-hidden="true">
+          <g transform="translate(12 12)" fill="#f0b64a">
+            <circle cy="-8.6" r="3.1"/><circle cy="-8.6" r="3.1" transform="rotate(36)"/><circle cy="-8.6" r="3.1" transform="rotate(72)"/><circle cy="-8.6" r="3.1" transform="rotate(108)"/><circle cy="-8.6" r="3.1" transform="rotate(144)"/>
+            <circle cy="-8.6" r="3.1" transform="rotate(180)"/><circle cy="-8.6" r="3.1" transform="rotate(216)"/><circle cy="-8.6" r="3.1" transform="rotate(252)"/><circle cy="-8.6" r="3.1" transform="rotate(288)"/><circle cy="-8.6" r="3.1" transform="rotate(324)"/>
+            <circle r="8.6"/>
+          </g>
+          <circle cx="12" cy="12.4" r="6.3" fill="#fff3d6" stroke="#b9801f" stroke-width=".8"/>
+          <circle cx="9.5" cy="11" r="1.15" fill="#22403a"/><circle cx="14.5" cy="11" r="1.15" fill="#22403a"/>
+          <path d="M10.4 13.1h3.2L12 15z" fill="#a8445a"/>
+          <path d="M9.4 16.1q1.3 1.2 2.6 0q1.3 1.2 2.6 0" fill="none" stroke="#22403a" stroke-width="1" stroke-linecap="round"/>
+        </svg>
+        <em id="funky">Roar-some blessings from Lakshmi Narasimha</em>
+      </span></p>
 
       <svg class="lotus" viewBox="0 0 200 120" aria-hidden="true">
         <defs>
@@ -153,7 +166,7 @@
         <b id="waitTitle">You're in! 🙏</b>
         <p id="waitMsg"></p>
         <p class="waitCount" id="waitCount"></p>
-        <p class="kn">ನೀವು ಸೇರಿದ್ದೀರಿ! ಆಟ ಇನ್ನೂ ಶುರುವಾಗಿಲ್ಲ. ದಯವಿಟ್ಟು ಈ ಪುಟವನ್ನು ತೆರೆದಿಡಿ. ಸ್ವಲ್ಪ ಹೊತ್ತಿನಲ್ಲೇ ಆರಂಭಿಸುತ್ತೇವೆ.</p>
+        <p class="kn" id="waitKn">ನೀವು ಸೇರಿದ್ದೀರಿ! ಆಟ ಇನ್ನೂ ಶುರುವಾಗಿಲ್ಲ. ದಯವಿಟ್ಟು ಈ ಪುಟವನ್ನು ತೆರೆದಿಡಿ. ಸ್ವಲ್ಪ ಹೊತ್ತಿನಲ್ಲೇ ಆರಂಭಿಸುತ್ತೇವೆ.</p>
       </div>
 
       <p class="note hidden" id="lateNote"></p>

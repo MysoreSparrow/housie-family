@@ -14,7 +14,18 @@
 - **Call next number now** to speed up, or untick **Auto-call** to call every number yourself.
 - When someone wins, the app checks the ticket itself, announces the winner on every phone, and pauses calling for about 12 seconds. The winner is told to show their screen to you.
 - If two people complete a prize on the same number, both win it (claims within 4 seconds of each other are shared).
-- The game ends by itself after the second Full House. **End game now** is there if you need it.
+- The game ends by itself when its last prize is won (normally the second Full House). **End game now** is there if you need it.
+
+## Prizes in a game
+A full game has 7 prizes: Early Five, Top Line, Middle Line, Bottom Line, Four Corners, Full House and Second Full House. They can be won in any order, except that the Second Full House only opens after the first one is won, and nobody can win both.
+- Before you press Start, the **Prizes** panel has tick-boxes. Untick any prize you don't have. Unticking Full House also removes the Second Full House.
+- The choice is locked once the game starts. It carries over to the next game, and you can change it again in between.
+
+## Ending a game and starting the next one
+- When a game ends, the big button turns into **Next game (new tickets)**. Tap it: everyone's phone shows "A new game!" with a fresh ticket and the numbers are cleared. Then tick prizes if you like and press **Start game**.
+- To give up on a game halfway (wrong settings, a mix-up), use **Abandon this game, start a new one** at the bottom. It asks first.
+- Nothing is lost: the winners of every earlier game stay listed under **Earlier games** on the host page, so you can still hand out prizes.
+- **Reset everything** is different: it also removes all players and the Earlier games list.
 
 ## What the app does for people who are not comfortable with phones
 - **Auto-mark is on by default.** Numbers turn green by themselves. Players only need to tap a prize button.
@@ -52,7 +63,7 @@ On the host page, in the **Players** box, type a name into **Find a guest**. You
 | Everything is broken | Reload the host page. Check the Render dashboard logs. Last resort: **Reset everything** (everyone joins again). |
 
 ## After the game
-- **New round** gives everyone a new ticket and clears the numbers, without anyone rejoining.
+- Another game? See "Ending a game and starting the next one" above.
 - Delete the service on Render when the event is over so it stops billing.
 
 ## Printing the guest materials

@@ -57,6 +57,16 @@ function client() {
   empty.send({ t: 'join', name: '   ' }); await sleep(100);
   ok(empty.last.joinError, 'empty name is rejected');
 
+  ok(c2.last.state.players === 2, 'the state tells a new guest how many guests are here (for the waiting screen)');
+
+  // the host chooses which prizes this game has (before it starts)
+  host.send({ t: 'setPrizes', ids: ['early5', 'full2', 'corners'] }); await sleep(150);
+  ok(host.last.state.prizes.map((p) => p.id).join() === 'early5,corners', 'the second Full House is dropped when the first one is not in the game');
+  host.send({ t: 'setPrizes', ids: [] }); await sleep(100);
+  ok(host.last.state.prizes.length === 2, 'a game with no prizes at all is refused');
+  host.send({ t: 'setPrizes', ids: ['early5', 'top', 'full1'] }); await sleep(150);
+  ok(host.last.state.prizes.length === 3 && a.last.state.prizes.length === 3, 'players see the prizes the host picked');
+
   // claims before the game starts
   a.send({ t: 'claim', prize: 'early5' }); await sleep(100);
   ok(a.last.claimResult && !a.last.claimResult.ok, 'claim before start is rejected');
@@ -103,12 +113,20 @@ function client() {
   host.send({ t: 'newRound' }); await sleep(300);
   ok(host.last.state.called.length === 0 && host.last.state.phase === 'lobby', 'new round clears numbers');
   ok(a.last.welcome.round === 2 && a.last.welcome.joinedAt === 0, 'players get a fresh ticket and joinedAt resets');
+  ok(host.last.state.prizes.length === 3, 'a new game keeps the prizes the host picked');
+  host.send({ t: 'setPrizes', ids: ['early5'] }); await sleep(150);
+  ok(host.last.state.prizes.length === 1, 'prizes can be changed between games');
+  host.send({ t: 'setPrizes', ids: ['early5', 'top', 'full1'] }); await sleep(100);
   host.send({ t: 'start' }); await sleep(100);
   host.send({ t: 'finish' }); await sleep(200);
   ok(host.last.state.event && host.last.state.event.seq > seqBefore, 'event numbers keep counting up after a new round');
   ok(host.last.state.phase === 'finished', 'host can end the game');
   a.send({ t: 'claim', prize: 'early5' }); await sleep(100);
   ok(!a.last.claimResult.ok, 'claims after the game ends are rejected');
+  host.send({ t: 'newRound' }); await sleep(300);
+  ok(host.last.state.phase === 'lobby' && a.last.welcome.round === 3, 'the host can start the next game straight after one ends');
+  await sleep(1700);
+  ok(host.last.host.history.length === 1 && host.last.host.history[0].numbers > 0, 'the game before is remembered in the host\'s "Earlier games"');
 
   // reset everything sends players back to the join screen
   host.send({ t: 'resetAll' }); await sleep(300);

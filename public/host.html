@@ -64,7 +64,13 @@
 
     <div class="panel">
       <h3>Prizes</h3>
+      <p class="stat hidden" id="prizeHint" style="opacity:.8;margin:0 0 8px">Tick the prizes this game has. Untick any you don't have.</p>
       <div id="hPrizes"></div>
+    </div>
+
+    <div class="panel hidden" id="hHistPanel">
+      <h3>Earlier games</h3>
+      <div id="hHist"></div>
     </div>
 
     <div class="panel">
@@ -76,7 +82,7 @@
       <h3>Claims &amp; winners</h3>
       <div class="logList" id="hLog"></div>
       <div class="dangerRow">
-        <button class="btn red" id="bRound">New round (new tickets)</button>
+        <button class="btn red" id="bRound">Abandon this game, start a new one</button>
         <button class="btn red" id="bReset">Reset everything</button>
         <button class="btn" id="bFinish">End game now</button>
       </div>

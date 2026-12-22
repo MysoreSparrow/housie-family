@@ -78,7 +78,11 @@
         break;
       case 'welcome':
         token = m.token; LS.set('housie.token', token);
-        if (me.round && me.round !== m.round) { shownWin.clear(); readySeen.clear(); }
+        if (me.round && me.round !== m.round) { // the host started a new game
+          shownWin.clear(); readySeen.clear();
+          $('overlayRoot').innerHTML = ''; // close last game's "Game over" sheet
+          toast('A new game! Here is your fresh ticket 🎟️', false, 5000);
+        }
         me.name = m.name; me.ticket = m.ticket; me.round = m.round; me.joinedAt = m.joinedAt || 0;
         $('nameChoice').classList.add('hidden');
         marks = new Set(LS.get(`housie.marks.${token}.${me.round}`, []));
@@ -89,7 +93,7 @@
       case 'state': {
         const first = !S;
         if (joined && S && S.phase === 'lobby' && m.phase === 'running' && m.called.length <= 1) { // the wait is over
-          toast('The game has started! Good luck 🍀');
+          toast("The game has started! May Lakshmi's luck be with you 🍀");
           try { if (navigator.vibrate) navigator.vibrate(200); } catch { /* ignore */ }
         }
         S = m; stateAt = Date.now();
@@ -112,6 +116,23 @@
         break;
     }
   }
+
+  // the pill at the top of the landing page: a blessing first, then cheeky lines from the family's favourite lion
+  const FUNKY = [
+    'Roar-some blessings from Lakshmi Narasimha',
+    "Lakshmi's luck on your ticket, Narasimha's roar on your Full House!",
+    'Roar only AFTER you tap Claim. Narasimha insists 😄',
+    'Warning: may cause sudden shouting of HOUSIE! at a family function',
+    "Payasam can wait. Full House can't! 🍮",
+    'Even Narasimha waited for the right moment. Your numbers are coming!',
+    "No peeking at the neighbour's ticket. Lakshmi is watching 😉",
+  ];
+  let funkyAt = 0;
+  setInterval(() => {
+    if ($('join').classList.contains('hidden')) return;
+    $('funky').classList.add('out');
+    setTimeout(() => { $('funky').textContent = FUNKY[++funkyAt % FUNKY.length]; $('funky').classList.remove('out'); }, 400);
+  }, 5500);
 
   // ---------- join ----------
   function showJoin() {
@@ -260,16 +281,26 @@
   // guests arrive in groups while the host waits for everyone: the longer they wait, the kinder the message
   let waitingSince = 0;
   function paintWait() {
-    const lobby = S.phase === 'lobby';
-    $('waitCard').classList.toggle('hidden', !lobby);
-    if (!lobby) { waitingSince = 0; return; }
+    const lobby = S.phase === 'lobby', over = S.phase === 'finished';
+    $('waitCard').classList.toggle('hidden', !lobby && !over);
+    if (!lobby) waitingSince = 0;
+    if (over) { // between games: say thank you, and that another game may follow
+      $('waitTitle').textContent = 'Game over. Thank you for playing! 🙏';
+      $('waitMsg').textContent = 'The host may start another game. Please keep this page open. If there is one, you will get a fresh ticket by yourself.';
+      $('waitCount').textContent = '';
+      $('waitKn').classList.add('hidden');
+      return;
+    }
+    if (!lobby) return;
+    $('waitTitle').textContent = S.round > 1 ? 'Next game coming up! 🙏' : "You're in! 🙏";
+    $('waitKn').classList.remove('hidden');
     if (!waitingSince) waitingSince = Date.now();
     const mins = (Date.now() - waitingSince) / 60000;
     $('waitMsg').textContent = mins < 2
       ? "The game hasn't started yet. Please keep this page open. Your numbers will appear here by themselves when we begin."
       : mins < 5
         ? "Thank you for waiting. We are letting everyone arrive so that we can all start together."
-        : "Still waiting for a few more guests. Thank you for your patience! If your screen goes dark, just wake your phone. It reconnects by itself.";
+        : "Still waiting for a few more guests. Thank you for your patience! (Even Narasimha waited for exactly the right moment.) If your screen goes dark, just wake your phone. It reconnects by itself.";
     const n = S.players;
     $('waitCount').textContent = n > 1 ? `${n} guests are here so far.` : '';
   }
@@ -350,7 +381,7 @@
     }
   }
   function petals() {
-    const icons = ['🌼', '🪷', '✨', '🌸', '🪔'];
+    const icons = ['🌼', '🌺', '✨', '🌸', '🏵️']; // older phones show a blank box for the newest emoji, so only long-established ones
     for (let i = 0; i < 34; i++) {
       const s = document.createElement('div');
       s.className = 'petal';
@@ -379,8 +410,8 @@
     overlay((sheet, close) => {
       sheet.classList.add('winBig');
       sheet.innerHTML = `<div class="em">🏆</div><h3></h3><p></p>`;
-      sheet.querySelector('h3').textContent = 'You won!';
-      sheet.querySelector('p').textContent = `${prize}. Congratulations, ${me.name}! Please show this screen to the host to collect your prize.`;
+      sheet.querySelector('h3').textContent = 'ROAR! You won! 🦁';
+      sheet.querySelector('p').textContent = `${prize}. Congratulations, ${me.name}! Lakshmi's luck was with you. Please show this screen to the host to collect your prize.`;
       const b = document.createElement('button'); b.className = 'btn'; b.textContent = 'Wonderful!'; b.onclick = close;
       sheet.appendChild(b);
     }, true);
