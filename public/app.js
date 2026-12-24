@@ -26,9 +26,10 @@
   const SCREENS = ['join', 'portal', 'game', 'kb', 'cd']; // "game" is Housie
   let screen = 'join';
   function show(name) {
+    const changed = screen !== name;
     screen = name;
     SCREENS.forEach((s) => $(s).classList.toggle('hidden', s !== name));
-    window.scrollTo(0, 0);
+    if (changed) window.scrollTo(0, 0); // a reconnect re-shows the same screen: don't yank the page back to the top
     if (name !== 'join') LS.set('housie.screen', name);
     if (name === 'game') send({ t: 'enter', game: 'housie' }); // numbers called before this moment do not count for a late arrival
     HX.fire('screen', name);

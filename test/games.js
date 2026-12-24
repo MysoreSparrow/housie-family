@@ -257,6 +257,7 @@ async function guest(name) {
   ok(h2.last.host.cd.board.some((b) => b.name === 'Keeps Place' && b.pts === 3), 'after a restart the Countdown scores are still there');
 
   console.log(failed ? `\n${failed} CHECK(S) FAILED` : '\nALL GAME CHECKS PASSED');
-  srv.kill(); fs.rmSync(DIR, { recursive: true, force: true });
+  await new Promise((r) => { srv.once('exit', r); srv.kill(); });
+  fs.rmSync(DIR, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
   process.exit(failed ? 1 : 0);
 })().catch((e) => { console.error(e); srv.kill(); process.exit(1); });

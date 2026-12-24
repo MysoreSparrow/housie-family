@@ -1,4 +1,4 @@
-﻿'use strict';
+'use strict';
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
@@ -8,7 +8,7 @@ const { PRIZES, rint, makeTicket, check, missing } = require('./lib');
 const { createGames } = require('./games');
 
 const PORT = process.env.PORT || 3000;
-let HOST_PIN = process.env.HOST_PIN ? String(process.env.HOST_PIN) : '';
+let HOST_PIN = process.env.HOST_PIN ? String(process.env.HOST_PIN).trim() : ''; // trim: a stray space or newline pasted into Render would lock the host out
 if (!HOST_PIN) {
   HOST_PIN = String(100000 + crypto.randomInt(900000));
   console.warn(`HOST_PIN is not set. A random PIN was generated for this run: ${HOST_PIN}  (set a HOST_PIN environment variable to choose your own)`);
@@ -358,7 +358,7 @@ function hostCommand(ws, msg) {
   }
 }
 
-const pinFails = new Map(); // ip -> { n, reset }; limits PIN guessing (generous, as a whole venue may share one IP)
+const pinFails = new Map(); // ip -> { n, reset }; limits PIN guessing. Very generous (100 wrong tries per 10 min): a whole venue shares one IP, so a prankster must not be able to lock the real host out
 wss.on('connection', (ws, req) => {
   const xf = req.headers['x-forwarded-for'];
   ws.ip = (xf ? String(xf).split(',')[0].trim() : req.socket.remoteAddress) || '?';
@@ -415,7 +415,7 @@ wss.on('connection', (ws, req) => {
       case 'hostAuth': {
         const now = Date.now();
         const f = pinFails.get(ws.ip);
-        if (ws.pinTries >= 6 || (f && f.n >= 30 && now < f.reset)) { send(ws, { t: 'hostBad', locked: true }); return ws.close(); }
+        if (ws.pinTries >= 6 || (f && f.n >= 100 && now < f.reset)) { send(ws, { t: 'hostBad', locked: true }); return ws.close(); }
         const a = Buffer.from(String(msg.pin || ''));
         const b = Buffer.from(HOST_PIN);
         if (a.length === b.length && crypto.timingSafeEqual(a, b)) {

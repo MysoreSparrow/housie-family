@@ -237,6 +237,7 @@ const openCount = () => bots.filter((b) => b.ws && b.ws.readyState === 1).length
     console.log('prize timeline:\n  ' + wins.join('\n  '));
   }
   console.log(problems.length ? `\n${problems.length} PROBLEM(S):\n - ` + problems.join('\n - ') : '\nNO PROBLEMS FOUND');
-  srv.kill(); hsend({}); fs.rmSync(DIR, { recursive: true, force: true });
+  hsend({}); await new Promise((r) => { srv.once('exit', r); srv.kill(); });
+  fs.rmSync(DIR, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
   process.exit(problems.length ? 1 : 0);
 })().catch((e) => { console.error(e); try { srv.kill(); } catch (x) { /* ignore */ } process.exit(1); });
