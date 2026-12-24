@@ -1,4 +1,4 @@
-services:
+﻿services:
   - type: web
     name: housie-family
     runtime: node
@@ -12,6 +12,8 @@ services:
       mountPath: /var/data
       sizeGB: 1
     envVars:
+      - key: NODE_VERSION   # the tests pass on Node 22, so Render is asked for exactly that and not whatever its default is that week
+        value: "22"
       - key: HOST_PIN
         sync: false
       - key: DATA_DIR

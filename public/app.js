@@ -22,6 +22,29 @@
 
   const send = (o) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); };
 
+  // ---------- screens: the login, the games home, and one screen per game ----------
+  const SCREENS = ['join', 'portal', 'game', 'kb', 'cd']; // "game" is Housie
+  let screen = 'join';
+  function show(name) {
+    screen = name;
+    SCREENS.forEach((s) => $(s).classList.toggle('hidden', s !== name));
+    window.scrollTo(0, 0);
+    if (name !== 'join') LS.set('housie.screen', name);
+    if (name === 'game') send({ t: 'enter', game: 'housie' }); // numbers called before this moment do not count for a late arrival
+    HX.fire('screen', name);
+  }
+  function go(name) { try { history.pushState({ s: name }, '', '#' + name); } catch { /* ignore */ } show(name); }
+  window.addEventListener('popstate', (e) => { if (joined) show(e.state && SCREENS.includes(e.state.s) ? e.state.s : 'portal'); }); // the phone's Back button returns to the games home
+  document.addEventListener('click', (e) => {
+    if (e.target.closest && e.target.closest('[data-back]')) { if (history.state && history.state.s && history.state.s !== 'portal') history.back(); else show('portal'); }
+  });
+  // what games.js (Kunte Bille, Countdown Stopper) uses from this file
+  const HX = window.HX = {
+    h: {}, on(t, fn) { this.h[t] = fn; }, fire(t, a) { if (this.h['@' + t]) this.h['@' + t](a); },
+    send: (o) => send(o), go, toast: (...a) => toast(...a), overlay: (...a) => overlay(...a), petals: () => petals(), speak: (...a) => speak(...a),
+    get screen() { return screen; }, get me() { return me; }, get state() { return S; },
+  };
+
   // ---------- connection ----------
   let lastRx = Date.now();
   let reconnectTimer = null, slowTimer = null, failTimer = null;
@@ -78,16 +101,25 @@
         break;
       case 'welcome':
         token = m.token; LS.set('housie.token', token);
-        if (me.round && me.round !== m.round) { shownWin.clear(); readySeen.clear(); }
+        if (me.round && me.round !== m.round) { // the host started a new game
+          shownWin.clear(); readySeen.clear();
+          $('overlayRoot').innerHTML = ''; // close last game's "Game over" sheet
+          toast('A new game! Here is your fresh ticket 🎟️', false, 5000);
+        }
         me.name = m.name; me.ticket = m.ticket; me.round = m.round; me.joinedAt = m.joinedAt || 0;
         $('nameChoice').classList.add('hidden');
         marks = new Set(LS.get(`housie.marks.${token}.${me.round}`, []));
         LS.set('housie.name', me.name);
-        showGame();
         buildTicket();
+        loggedIn();
+        HX.fire('welcome');
         break;
       case 'state': {
         const first = !S;
+        if (joined && S && S.phase === 'lobby' && m.phase === 'running' && m.called.length <= 1) { // the wait is over
+          toast("The game has started! May Lakshmi's luck be with you 🍀");
+          try { if (navigator.vibrate) navigator.vibrate(200); } catch { /* ignore */ }
+        }
         S = m; stateAt = Date.now();
         if (seenSeq === null) seenSeq = m.event ? m.event.seq : 0;
         if (lastLen !== null && m.called.length === lastLen + 1) onNewNumber(m.current);
@@ -95,6 +127,7 @@
         if (m.event && m.event.seq > seenSeq) { seenSeq = m.event.seq; onEvent(m.event); }
         if (joined) { paintTop(); paintTicket(); paintPrizes(); }
         if (first) tick();
+        HX.fire('state');
         break;
       }
       case 'claimResult':
@@ -106,16 +139,34 @@
       case 'joinError':
         $('joinMsg').textContent = m.msg; $('joinBtn').disabled = false;
         break;
+      default:
+        if (HX.h[m.t]) HX.h[m.t](m); // Kunte Bille and Countdown Stopper messages
     }
   }
+
+  // the pill at the top of the landing page: a blessing first, then cheeky lines from the family's favourite lion
+  const FUNKY = [
+    'Roar-some blessings from Lakshmi Narasimha',
+    "Lakshmi's luck on your ticket, Narasimha's roar on your Full House!",
+    'Roar only AFTER you tap Claim. Narasimha insists 😄',
+    'Warning: may cause sudden shouting of HOUSIE! at a family function',
+    "Payasam can wait. Full House can't! 🍮",
+    'Even Narasimha waited for the right moment. Your numbers are coming!',
+    "No peeking at the neighbour's ticket. Lakshmi is watching 😉",
+  ];
+  let funkyAt = 0;
+  setInterval(() => {
+    if ($('join').classList.contains('hidden')) return;
+    $('funky').classList.add('out');
+    setTimeout(() => { $('funky').textContent = FUNKY[++funkyAt % FUNKY.length]; $('funky').classList.remove('out'); }, 400);
+  }, 5500);
 
   // ---------- join ----------
   function showJoin() {
     joined = false;
-    $('game').classList.add('hidden');
-    $('join').classList.remove('hidden');
+    show('join');
     $('joinBtn').disabled = false;
-    $('nameInput').value = LS.get('housie.name', '') || '';
+    if (!$('nameInput').value) $('nameInput').value = LS.get('housie.name', '') || ''; // never wipe what they are typing
   }
   $('joinForm').addEventListener('submit', (e) => {
     e.preventDefault();
@@ -123,6 +174,7 @@
     if (!name) { $('joinMsg').textContent = 'Please type your name.'; return; }
     if (!ws || ws.readyState !== 1) { $('joinMsg').textContent = 'Connecting… please try again in a moment.'; return; }
     $('joinMsg').textContent = '';
+    $('nameChoice').classList.add('hidden');
     $('joinBtn').disabled = true;
     pendingName = name;
     send({ t: 'join', name, token: token || undefined });
@@ -146,19 +198,21 @@
     } else el.textContent = '';
   }
 
-  function showGame() {
-    const wasJoined = joined; // reconnects call this again; don't yank the screen back to the top each time a phone wakes up
+  // the one login is done: show the games home (or the game they were last in). A reconnect never moves them.
+  function loggedIn() {
+    const first = !joined;
     joined = true;
-    $('join').classList.add('hidden');
-    $('game').classList.remove('hidden');
-    $('myName').textContent = me.name;
+    $('myName').textContent = me.name; $('pHi').textContent = me.name; $('pWho').textContent = me.name;
     $('autoMark').checked = LS.get('housie.auto', true); // on by default: easiest for first-time players
     $('speakOn').checked = LS.get('housie.speak', false);
     $('bigText').checked = LS.get('housie.big', false);
     document.body.classList.toggle('big', $('bigText').checked);
-    if (!wasJoined) window.scrollTo(0, 0);
     keepAwake();
     if (S) { paintTop(); paintPrizes(); }
+    if (!first) return;
+    const want = LS.get('housie.screen', 'portal');
+    try { history.replaceState({ s: 'portal' }, '', '#portal'); } catch { /* ignore */ }
+    if (SCREENS.includes(want) && want !== 'portal' && want !== 'join') go(want); else show('portal');
     if (!LS.get('housie.coach.' + token, false)) { LS.set('housie.coach.' + token, true); showHelp(true); }
   }
 
@@ -173,6 +227,8 @@
         d.className = 'cell num';
         d.textContent = n;
         d.dataset.n = n;
+        d.setAttribute('role', 'button'); d.tabIndex = 0; // usable with a screen reader or keyboard
+        d.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); d.click(); } });
         d.addEventListener('click', () => {
           if (marks.has(n)) marks.delete(n); else marks.add(n);
           LS.set(`housie.marks.${token}.${me.round}`, [...marks]);
@@ -194,6 +250,7 @@
       const n = +d.dataset.n;
       const on = marks.has(n) || (auto && called.has(n));
       d.classList.toggle('marked', on);
+      d.setAttribute('aria-label', `${n}, ${on ? 'marked' : 'not marked'}`);
       d.classList.toggle('now', !!S && S.current === n && S.phase !== 'finished');
       if (on) count++;
     });
@@ -232,10 +289,11 @@
     const phaseText = {
       lobby: 'Waiting for the host to start…',
       running: 'Game on!',
-      paused: 'Game paused for a moment',
+      paused: 'Paused. Back in a moment 🎁',
       finished: 'Game over. Thank you for playing! 🙏',
     }[S.phase];
     $('statusLine').textContent = phaseText;
+    paintWait();
     $('countTxt').textContent = `${S.called.length} / 90 called`;
     const strip = $('strip');
     strip.innerHTML = '';
@@ -251,9 +309,37 @@
       strip.scrollLeft = 0;
     }
   }
+  // guests arrive in groups while the host waits for everyone: the longer they wait, the kinder the message
+  let waitingSince = 0;
+  function paintWait() {
+    const lobby = S.phase === 'lobby', over = S.phase === 'finished';
+    $('waitCard').classList.toggle('hidden', !lobby && !over);
+    if (!lobby) waitingSince = 0;
+    if (over) { // between games: say thank you, and that another game may follow
+      $('waitTitle').textContent = 'Game over. Thank you for playing! 🙏';
+      $('waitMsg').textContent = 'The host may start another game. Please keep this page open. If there is one, you will get a fresh ticket by yourself.';
+      $('waitCount').textContent = '';
+      $('waitKn').classList.add('hidden');
+      return;
+    }
+    if (!lobby) return;
+    $('waitTitle').textContent = S.round > 1 ? 'Next game coming up! 🙏' : "You're in! 🙏";
+    $('waitKn').classList.remove('hidden');
+    if (!waitingSince) waitingSince = Date.now();
+    const mins = (Date.now() - waitingSince) / 60000;
+    $('waitMsg').textContent = mins < 2
+      ? "The game hasn't started yet. Please keep this page open. Your numbers will appear here by themselves when we begin."
+      : mins < 5
+        ? "Thank you for waiting. We are letting everyone arrive so that we can all start together."
+        : "Still waiting for a few more guests. Thank you for your patience! (Even Narasimha waited for exactly the right moment.) If your screen goes dark, just wake your phone. It reconnects by itself.";
+    const n = S.players;
+    $('waitCount').textContent = n > 1 ? `${n} guests are here so far.` : '';
+  }
   function onNewNumber(n) {
     const m = $('medal');
     m.classList.remove('pop'); void m.offsetWidth; m.classList.add('pop');
+    if (screen !== 'game') return; // numbers are only read out while the guest is looking at Housie
+    $('srLive').textContent = `Number ${n}`; // screen-reader users hear every new number
     if ($('speakOn').checked) speak(n);
   }
   function tick() {
@@ -285,6 +371,8 @@
         status = '🏆 ' + (p.winners.length > 2 ? `${p.winners[0]} +${p.winners.length - 1}` : p.winners.join(', '));
       } else if (p.id === 'full2' && !full1.won) {
         cls += ' locked'; status = 'After Full House';
+      } else if (p.id === 'full2' && full1.winners.includes(me.name)) {
+        cls += ' locked'; status = 'You won Full House already';
       } else if (!live) {
         cls += ' locked'; status = S.phase === 'finished' ? 'Closed' : 'Not started';
       } else if (mine) {
@@ -326,7 +414,7 @@
     }
   }
   function petals() {
-    const icons = ['🌼', '🪷', '✨', '🌸', '🪔'];
+    const icons = ['🌼', '🌺', '✨', '🌸', '🏵️']; // older phones show a blank box for the newest emoji, so only long-established ones
     for (let i = 0; i < 34; i++) {
       const s = document.createElement('div');
       s.className = 'petal';
@@ -355,8 +443,8 @@
     overlay((sheet, close) => {
       sheet.classList.add('winBig');
       sheet.innerHTML = `<div class="em">🏆</div><h3></h3><p></p>`;
-      sheet.querySelector('h3').textContent = 'You won!';
-      sheet.querySelector('p').textContent = `${prize}. Congratulations, ${me.name}! Please show this screen to the host to collect your prize.`;
+      sheet.querySelector('h3').textContent = 'ROAR! You won! 🦁';
+      sheet.querySelector('p').textContent = `${prize}. Congratulations, ${me.name}! Lakshmi's luck was with you. Please show this screen to the host to collect your prize.`;
       const b = document.createElement('button'); b.className = 'btn'; b.textContent = 'Wonderful!'; b.onclick = close;
       sheet.appendChild(b);
     }, true);
@@ -393,12 +481,13 @@
     }, true);
   }
   let toastTimer = null;
-  function toast(text, bad, ms) {
+  function toast(text, bad, ms, onTap) {
     const root = $('toastRoot');
     root.innerHTML = '';
     const d = document.createElement('div');
-    d.className = 'toast' + (bad ? ' bad' : '');
+    d.className = 'toast' + (bad ? ' bad' : '') + (onTap ? ' tap' : '');
     d.textContent = text;
+    if (onTap) { d.setAttribute('role', 'button'); d.addEventListener('click', () => { root.innerHTML = ''; onTap(); }); }
     root.appendChild(d);
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => { root.innerHTML = ''; }, ms || 3500);
@@ -423,8 +512,9 @@
 
   // ---------- help for first-time phone users (English + Kannada) ----------
   const STEPS = [
-    ['Type your name and tap “Get my ticket”.', 'ನಿಮ್ಮ ಹೆಸರು ಬರೆದು “Get my ticket” ಒತ್ತಿ.'],
-    ['Numbers are called one by one. The big number at the top is the newest one.', 'ಸಂಖ್ಯೆಗಳನ್ನು ಒಂದೊಂದಾಗಿ ಕರೆಯಲಾಗುತ್ತದೆ. ಮೇಲಿನ ದೊಡ್ಡ ಸಂಖ್ಯೆ ಹೊಸದು.'],
+    ['Type your name and tap “Come in”.', 'ನಿಮ್ಮ ಹೆಸರು ಬರೆದು “Come in” ಒತ್ತಿ.'],
+    ['Pick a game: Housie, Kunte Bille or Countdown Stopper. You can play all of them.', 'ಒಂದು ಆಟ ಆರಿಸಿ: ಹೌಸಿ, ಕುಂಟೆಬಿಲ್ಲೆ ಅಥವಾ ಕೌಂಟ್‌ಡೌನ್. ಎಲ್ಲವನ್ನೂ ಆಡಬಹುದು.'],
+    ['In Housie, numbers are called one by one. The big number at the top is the newest one.', 'ಹೌಸಿಯಲ್ಲಿ ಸಂಖ್ಯೆಗಳನ್ನು ಒಂದೊಂದಾಗಿ ಕರೆಯಲಾಗುತ್ತದೆ. ಮೇಲಿನ ದೊಡ್ಡ ಸಂಖ್ಯೆ ಹೊಸದು.'],
     ['Numbers on your ticket turn green by themselves when they are called.', 'ನಿಮ್ಮ ಟಿಕೆಟ್‌ನ ಸಂಖ್ಯೆ ಕರೆದಾಗ ಅದು ತಾನಾಗಿಯೇ ಹಸಿರಾಗುತ್ತದೆ.'],
     ['When a line or the whole ticket is green, tap that prize button.', 'ಒಂದು ಸಾಲು ಅಥವಾ ಇಡೀ ಟಿಕೆಟ್ ಹಸಿರಾದಾಗ, ಆ ಬಹುಮಾನದ ಬಟನ್ ಒತ್ತಿ.'],
   ];
@@ -487,6 +577,7 @@
   }
   $('helpBtn').addEventListener('click', () => showHelp(false));
   $('helpBtn2').addEventListener('click', () => showHelp(false));
+  $('helpBtn3').addEventListener('click', () => showHelp(false));
   $('bigText').addEventListener('change', (e) => { LS.set('housie.big', e.target.checked); document.body.classList.toggle('big', e.target.checked); });
   $('connBtn').addEventListener('click', () => location.reload());
   $('retryBtn').addEventListener('click', () => location.reload());

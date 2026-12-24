@@ -6,5 +6,8 @@ test/.persistdata
 qr.png
 qr-poster.html
 guest-sheet.html
-games-qr.png
-games-poster.html
+test/.chaosdata
+test/.gamesdata
+test/.portaldata
+test/.eveningdata
+mockup/

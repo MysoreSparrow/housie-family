@@ -25,9 +25,66 @@
 </section>
 
 <section id="dash" class="hostWrap hidden">
+  <div class="tabs" id="tabs">
+    <button type="button" class="tabBtn on" data-tab="housie">🎟️ Housie</button>
+    <button type="button" class="tabBtn" data-tab="kb">👣 Kunte Bille</button>
+    <button type="button" class="tabBtn" data-tab="cd">⏰ Countdown</button>
+    <button type="button" class="tabBtn" data-tab="guests">👥 Guests</button>
+  </div>
   <div class="hostGrid">
 
-    <div class="panel">
+    <!-- ===== Kunte Bille ===== -->
+    <div class="panel" data-tab="kb">
+      <h3>Kunte Bille: who plays next?</h3>
+      <div class="stat"><b id="kbReg">0</b> registered · <b id="kbWait">0</b> still waiting for a turn · round <b id="kbBatch">0</b></div>
+      <div class="field">Players per round <input type="number" id="kbSize" min="1" max="100" value="10"></div>
+      <button class="magicBtn" id="kbMagic" type="button">✨ Magic! Pick the players ✨</button>
+      <div class="row">
+        <button class="btn soft" id="kbOpen" type="button">Close registration</button>
+        <button class="btn soft" id="kbClear" type="button">Round finished: clear the group</button>
+      </div>
+    </div>
+    <div class="panel" data-tab="kb">
+      <h3>Chosen for this round</h3>
+      <div id="kbGroup"></div>
+      <p class="stat" style="opacity:.8;margin-bottom:0">Each chosen guest's phone shows "You are chosen!" and the names are shown to everyone. If someone is not around, tap "Not here" and another guest is drawn in their place.</p>
+      <div class="dangerRow">
+        <button class="btn" id="kbAgain" type="button">New cycle: everyone can be drawn again</button>
+        <button class="btn red" id="kbReset" type="button">Reset Kunte Bille</button>
+      </div>
+    </div>
+    <div class="panel hidden" data-tab="kb" id="kbHistPanel">
+      <h3>Earlier rounds</h3>
+      <div id="kbHist"></div>
+    </div>
+
+    <!-- ===== Countdown Stopper ===== -->
+    <div class="panel" data-tab="cd">
+      <h3>Countdown Stopper</h3>
+      <div class="stat" id="cdState">No round running.</div>
+      <div class="field">Level
+        <select id="cdLevel" style="font-size:17px;padding:9px;border-radius:10px;border:2px solid var(--line);font-weight:800"><option value="easy" selected>Easy (best for a big crowd)</option><option value="normal">Normal</option><option value="hard">Hard</option></select>
+        <label><input type="checkbox" id="cdPractice" style="width:18px;height:18px"> Practice round (no points)</label>
+      </div>
+      <div class="kindRow">
+        <button class="btn" id="cdStop" type="button">⏰ Stop the clock</button>
+        <button class="btn" id="cdCol" type="button">🎨 Colour order</button>
+        <button class="btn" id="cdDig" type="button">🔢 Number order</button>
+      </div>
+      <p class="stat" style="opacity:.8">Stop the clock: Easy counts in tenths of a second, Normal in hundredths, Hard in hundredths with the numbers hidden near the end. Colour and number order: Easy 3, Normal 4, Hard 5 to remember. Start with a practice round so guests learn it.</p>
+      <div class="row"><button class="btn red" id="cdEnd" type="button">End this round now</button></div>
+    </div>
+    <div class="panel" data-tab="cd">
+      <h3>Last round</h3>
+      <div id="cdLast" class="stat">No rounds yet.</div>
+    </div>
+    <div class="panel" data-tab="cd">
+      <h3>Leaderboard</h3>
+      <div id="cdBoardH" class="stat">No points yet. The champion of a round gets 3 points, everyone else who got it right 1.</div>
+      <div class="dangerRow"><button class="btn red" id="cdReset" type="button">Reset the scores</button></div>
+    </div>
+
+    <div class="panel" data-tab="housie">
       <h3>Current number</h3>
       <div class="bigMedal">
         <div class="medal" id="hMedal"><span id="hCur">–</span></div>
@@ -45,39 +102,46 @@
       </div>
       <label class="tog" style="margin-top:12px"><input type="checkbox" id="hSpeak"> Speak numbers on this device (the room hears it)</label>
       <div class="field"><label><input type="checkbox" id="hAuto" checked style="width:18px;height:18px"> Auto-call numbers</label></div>
+      <div class="field"><label><input type="checkbox" id="hPauseWin" checked style="width:18px;height:18px"> Pause after every prize (so you can announce the winner and give the gift, then tap Resume)</label></div>
     </div>
 
-    <div class="panel">
+    <div class="panel" data-tab="housie">
       <h3>Game length</h3>
       <div class="field">Target length <input type="number" id="tMin" min="10" max="90" value="30"> minutes <button class="btn small" id="bTarget">Apply</button></div>
       <div class="field">Seconds between numbers <input type="number" id="tSec" min="6" max="90" value="25"> <button class="btn small" id="bSec">Apply</button></div>
       <p class="stat" style="opacity:.8;margin-bottom:0">Calling pauses about 12 seconds after each prize so people can celebrate. A typical game is about 65 numbers.</p>
     </div>
 
-    <div class="panel">
-      <h3>Players</h3>
+    <div class="panel" data-tab="guests">
+      <h3>Guests (all games)</h3>
       <div class="stat"><b id="hPlayers">0</b> joined · <b id="hOnline">0</b> online now</div>
       <div class="stat" style="margin-top:8px">Players join at:<br><b id="hLink" style="word-break:break-all"></b></div>
       <div class="field"><input id="pSearch" type="search" placeholder="Find a guest by name" style="flex:1;min-width:0;padding:10px;font-size:16px;border-radius:10px;border:2px solid var(--line)"></div>
-      <div class="logList" id="pList" style="margin-top:8px"></div>
+      <div class="logList" id="pList" style="margin-top:8px;max-height:420px"></div>
+      <div class="dangerRow"><button class="btn red" id="bReset">Reset everything (every guest has to join again)</button></div>
     </div>
 
-    <div class="panel">
+    <div class="panel" data-tab="housie">
       <h3>Prizes</h3>
+      <p class="stat hidden" id="prizeHint" style="opacity:.8;margin:0 0 8px">Tick the prizes this game has. Untick any you don't have.</p>
       <div id="hPrizes"></div>
     </div>
 
-    <div class="panel">
+    <div class="panel hidden" id="hHistPanel" data-tab="housie">
+      <h3>Earlier games</h3>
+      <div id="hHist"></div>
+    </div>
+
+    <div class="panel" data-tab="housie">
       <h3>Board</h3>
       <div class="board hostBoard" id="hBoard"></div>
     </div>
 
-    <div class="panel">
+    <div class="panel" data-tab="housie">
       <h3>Claims &amp; winners</h3>
       <div class="logList" id="hLog"></div>
       <div class="dangerRow">
-        <button class="btn red" id="bRound">New round (new tickets)</button>
-        <button class="btn red" id="bReset">Reset everything</button>
+        <button class="btn red" id="bRound">Abandon this game, start a new one</button>
         <button class="btn" id="bFinish">End game now</button>
       </div>
     </div>

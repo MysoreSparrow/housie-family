@@ -2,7 +2,7 @@
   'use strict';
   const $ = (id) => document.getElementById(id);
   let ws = null, S = null, H = null, stateAt = 0, authed = false, pin = sessionStorage.getItem('housie.pin') || '';
-  let lastLen = null, delay = 400;
+  let lastLen = null, delay = 400, hostSeq = null;
   const send = (o) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); };
 
   function connect() {
@@ -15,6 +15,7 @@
     if (m.t === 'hostOk') {
       authed = true; sessionStorage.setItem('housie.pin', pin);
       $('login').classList.add('hidden'); $('dash').classList.remove('hidden');
+      showTab(sessionStorage.getItem('housie.hostTab') || 'housie');
       $('hLink').textContent = location.origin;
       keepAwake();
     } else if (m.t === 'hostBad') {
@@ -24,11 +25,101 @@
       S = m; stateAt = Date.now();
       if (lastLen !== null && m.called.length === lastLen + 1 && $('hSpeak').checked) speak(m.current);
       lastLen = m.called.length;
+      // announce winners aloud so the whole room hears who won
+      if (hostSeq === null) hostSeq = m.event ? m.event.seq : 0;
+      else if (m.event && m.event.seq > hostSeq) {
+        hostSeq = m.event.seq;
+        if ($('hSpeak').checked) {
+          if (m.event.kind === 'win') speak(`${m.event.prize}! Won by ${m.event.names.join(' and ')}. Congratulations!`, true);
+          else if (m.event.kind === 'end') speak('The game is over. Thank you all for playing!', true);
+        }
+      }
       paint();
     } else if (m.t === 'host') {
-      H = m; paintHost();
+      H = m; paintHost(); paintKb(); paintCd();
+    } else if (m.t === 'hostNote') {
+      note(m.text);
     }
   }
+  function note(text) { const d = document.createElement('div'); d.className = 'toast'; d.textContent = text; document.body.appendChild(d); setTimeout(() => d.remove(), 6000); }
+
+  // ---------- tabs: Housie · Kunte Bille · Countdown · Guests ----------
+  function showTab(t) {
+    sessionStorage.setItem('housie.hostTab', t);
+    document.querySelectorAll('#tabs .tabBtn').forEach((b) => b.classList.toggle('on', b.dataset.tab === t));
+    document.querySelectorAll('#dash .hostGrid > .panel[data-tab]').forEach((p) => p.classList.toggle('tabHide', p.dataset.tab !== t));
+  }
+  document.querySelectorAll('#tabs .tabBtn').forEach((b) => b.addEventListener('click', () => showTab(b.dataset.tab)));
+
+  // ---------- Kunte Bille ----------
+  function paintKb() {
+    const k = H && H.kb; if (!k) return;
+    $('kbReg').textContent = k.registered; $('kbWait').textContent = k.waiting; $('kbBatch').textContent = k.batch;
+    if (document.activeElement !== $('kbSize')) $('kbSize').value = k.size;
+    const mg = $('kbMagic');
+    mg.disabled = k.drawing; mg.classList.toggle('go', !k.drawing && k.waiting > 0);
+    mg.textContent = k.drawing ? '✨ The magic is happening… ✨' : '✨ Magic! Pick the players ✨';
+    $('kbOpen').textContent = k.open ? 'Close registration' : 'Open registration';
+    const g = $('kbGroup'); g.innerHTML = '';
+    if (!k.group.length) g.textContent = k.batch ? 'The group has been cleared.' : 'Nobody has been drawn yet.';
+    k.group.forEach((p) => {
+      const d = document.createElement('div'); d.className = 'plRow';
+      const n = document.createElement('span'); n.textContent = (p.online ? '● ' : '○ ') + p.name; n.style.color = p.online ? 'var(--teal-d)' : 'var(--muted)';
+      const b = document.createElement('button'); b.className = 'btn small red'; b.textContent = 'Not here'; b.onclick = () => send({ t: 'kbReplace', id: p.id });
+      d.append(n, b); g.appendChild(d);
+    });
+    $('kbHistPanel').classList.toggle('hidden', !k.history.length);
+    const h = $('kbHist'); h.innerHTML = '';
+    k.history.slice().reverse().forEach((x) => { const d = document.createElement('div'); d.style.cssText = 'margin-bottom:10px;line-height:1.45'; const t = document.createElement('b'); t.textContent = `Round ${x.batch}: `; d.append(t, x.names.join(', ')); h.appendChild(d); });
+  }
+  $('kbMagic').onclick = () => {
+    const again = !!(H && H.kb && H.kb.group.length); // a group is still playing: ask first, so a second press (a toddler!) cannot quietly use up more guests
+    if (again && !ask('A group is still playing. Draw ANOTHER group now? Those players are not told that the first group is cancelled. (Tap Cancel if you pressed by mistake.)')) return;
+    $('kbMagic').disabled = true; $('kbMagic').textContent = '✨ The magic is happening… ✨';
+    send({ t: 'kbMagic', size: +$('kbSize').value || 10, again });
+  };
+  $('kbOpen').onclick = () => send({ t: 'kbOpen', value: !(H && H.kb && H.kb.open) });
+  $('kbClear').onclick = () => send({ t: 'kbClear' });
+  $('kbAgain').onclick = () => { if (ask('Let everyone who registered be drawn again, including those who already had a turn?')) send({ t: 'kbAgain' }); };
+  $('kbReset').onclick = () => { if (ask('Reset Kunte Bille? All registrations and earlier rounds are cleared.')) send({ t: 'kbReset' }); };
+
+  // ---------- Countdown Stopper ----------
+  const KIND = { stop: 'Stop the clock', colours: 'Colour order', digits: 'Number order' };
+  let spoke = null;
+  function paintCd() {
+    const c = H && H.cd; if (!c) return;
+    const r = c.running;
+    $('cdState').textContent = r
+      ? `Round ${r.id} is live: ${KIND[r.kind]}, ${r.level}${r.practice ? ', practice' : ''}${r.kind === 'stop' ? `. Target ${r.params.T.toFixed(r.params.step === 100 ? 1 : 2)}, counting down from ${r.params.S} s` : ''}. ${r.answered} guest${r.answered === 1 ? ' has' : 's have'} played so far.`
+      : 'No round running. Pick a round below.';
+    ['cdStop', 'cdCol', 'cdDig'].forEach((id) => { $(id).disabled = !!r; });
+    $('cdEnd').disabled = !r;
+    const L = $('cdLast'); L.innerHTML = '';
+    if (!c.last) L.textContent = 'No rounds yet.';
+    else {
+      const x = c.last;
+      const t = document.createElement('div'); t.innerHTML = '<b></b>'; t.firstChild.textContent = `Round ${x.rid}: ${KIND[x.kind]} (${x.level})${x.practice ? ', practice' : ''}`; L.appendChild(t);
+      const ch = document.createElement('div'); ch.style.cssText = 'margin:6px 0;font-weight:800;color:var(--teal-d)';
+      ch.textContent = x.champion ? `🏆 ${x.kind === 'stop' && !x.champion.exact ? 'Closest' : 'Champion'}: ${x.champion.name} · ${x.champion.detail}` : 'Nobody played.';
+      L.appendChild(ch);
+      L.appendChild(document.createTextNode(`${x.played} played · ${x.winnerCount} ${x.kind === 'stop' ? 'exact stops' : 'correct answers'}`));
+      x.winners.forEach((w) => { const d = document.createElement('div'); d.textContent = `${w.name} · ${w.detail}`; L.appendChild(d); });
+    }
+    if (spoke === null) spoke = c.last ? c.last.rid : 0;
+    else if (c.last && c.last.rid !== spoke) {
+      spoke = c.last.rid;
+      if ($('hSpeak').checked && c.last.champion) speak(`${c.last.champion.name}! ${c.last.kind === 'stop' && !c.last.champion.exact ? 'Closest to the number.' : 'Champion of this round.'} Congratulations!`, true);
+    }
+    const B = $('cdBoardH'); B.innerHTML = '';
+    if (!c.board.length) B.textContent = 'No points yet. The champion of a round gets 3 points, everyone else who got it right 1.';
+    c.board.forEach((b) => { const d = document.createElement('div'); d.className = 'hostPrize'; const a = document.createElement('span'); a.textContent = `${b.rank}. ${b.name}`; const p = document.createElement('span'); p.textContent = `${b.pts} pts`; d.append(a, p); B.appendChild(d); });
+  }
+  const startCd = (kind) => send({ t: 'cdStart', kind, level: $('cdLevel').value, practice: $('cdPractice').checked });
+  $('cdStop').onclick = () => startCd('stop');
+  $('cdCol').onclick = () => startCd('colours');
+  $('cdDig').onclick = () => startCd('digits');
+  $('cdEnd').onclick = () => send({ t: 'cdEnd' });
+  $('cdReset').onclick = () => { if (ask('Reset all Countdown scores?')) send({ t: 'cdReset' }); };
 
   $('pinForm').addEventListener('submit', (e) => {
     e.preventDefault();
@@ -51,14 +142,27 @@
     $('hPhase').textContent = { lobby: 'Waiting to start', running: 'Game running', paused: 'Paused', finished: 'Game over' }[S.phase];
     $('hCount').textContent = S.called.length;
     $('hAuto').checked = S.auto;
-    $('bStart').disabled = S.phase !== 'lobby';
+    $('hPauseWin').checked = S.pauseOnWin;
+    $('bStart').textContent = S.phase === 'finished' ? 'Next game (new tickets)' : 'Start game';
+    $('bStart').disabled = S.phase !== 'lobby' && S.phase !== 'finished';
     $('bPause').textContent = S.phase === 'paused' ? 'Resume' : 'Pause';
     $('bPause').disabled = S.phase !== 'running' && S.phase !== 'paused';
     $('bCall').disabled = S.phase !== 'running' && S.phase !== 'paused';
     $('bFinish').disabled = S.phase === 'finished';
     if (document.activeElement !== $('tSec')) $('tSec').value = S.intervalSec;
     const box = $('hPrizes'); box.innerHTML = '';
-    S.prizes.forEach((p) => {
+    $('prizeHint').classList.toggle('hidden', S.phase !== 'lobby');
+    if (S.phase === 'lobby' && H && H.allPrizes) { // before the game: tick the prizes you have
+      const on = new Set(S.prizes.map((p) => p.id));
+      H.allPrizes.forEach((p) => {
+        const l = document.createElement('label'); l.className = 'hostPrize'; l.style.justifyContent = 'flex-start';
+        const c = document.createElement('input'); c.type = 'checkbox'; c.checked = on.has(p.id); c.dataset.id = p.id;
+        c.style.cssText = 'width:20px;height:20px;margin-right:10px';
+        c.onchange = () => send({ t: 'setPrizes', ids: [...box.querySelectorAll('input:checked')].map((x) => x.dataset.id) });
+        const s = document.createElement('span'); s.textContent = p.name;
+        l.append(c, s); box.appendChild(l);
+      });
+    } else S.prizes.forEach((p) => {
       const d = document.createElement('div'); d.className = 'hostPrize';
       const a = document.createElement('span'); a.textContent = p.name;
       const b = document.createElement('span'); b.textContent = p.winners.length ? '🏆 ' + p.winners.join(', ') : '–';
@@ -77,6 +181,17 @@
     $('hOnline').textContent = H.online;
     if (document.activeElement !== $('tMin')) $('tMin').value = H.targetMin;
     paintPlayers();
+    if (S && S.phase === 'lobby') paint(); // the prize tick-boxes need the list of all prizes that arrives here
+    $('hHistPanel').classList.toggle('hidden', !H.history.length);
+    const hist = $('hHist'); hist.innerHTML = '';
+    H.history.slice().reverse().forEach((g) => {
+      const d = document.createElement('div'); d.style.cssText = 'margin-bottom:12px;line-height:1.45';
+      const t = document.createElement('b'); t.textContent = `Game ${g.round}` + (g.over ? '' : ' (ended early)') + ` · ${g.numbers} numbers`;
+      d.appendChild(t);
+      if (!g.prizes.length) d.appendChild(document.createElement('div')).textContent = 'No winners';
+      g.prizes.forEach((p) => { const r = document.createElement('div'); r.textContent = `${p.name}: ${p.winners.join(', ')}`; d.appendChild(r); });
+      hist.appendChild(d);
+    });
     const box = $('hLog'); box.innerHTML = '';
     if (!H.log.length) box.textContent = 'No claims yet.';
     H.log.slice().reverse().forEach((l) => {
@@ -109,6 +224,7 @@
         const left = Math.max(0, Math.ceil((S.nextInMs - (Date.now() - stateAt)) / 1000));
         t = `Next number in ${left}s`;
       } else if (S.phase === 'running') t = 'Manual mode: tap "Call next number"';
+      else if (S.phase === 'paused') t = 'Paused. Tap Resume when you are ready.';
       $('hNext').textContent = t;
       if ((S.phase === 'running' || S.phase === 'paused') && H) {
         const remaining = Math.max(0, H.expectedCalls - S.called.length);
@@ -123,17 +239,16 @@
   }
 
   const ask = (msg) => confirm(msg);
-  // an accidental tap mid-game would wipe everyone's progress, so ask twice once numbers have been called
-  const askTwice = (msg) => ask(msg) && (!S || !S.called.length || S.phase === 'finished' || ask('Are you really sure? The game is in progress and this cannot be undone.'));
-  $('bStart').onclick = () => send({ t: 'start' });
-  $('bPause').onclick = () => send({ t: S && S.phase === 'paused' ? 'resume' : 'pause' });
+  $('bStart').onclick = () => send({ t: S && S.phase === 'finished' ? 'newRound' : 'start' });
+  $('bPause').onclick = () => send({ t: S && S.phase === 'paused' ? 'unpause' : 'pause' });
   $('bCall').onclick = () => send({ t: 'callNow' });
   $('hAuto').onchange = (e) => send({ t: 'setAuto', value: e.target.checked });
+  $('hPauseWin').onchange = (e) => send({ t: 'setPauseOnWin', value: e.target.checked });
   $('bTarget').onclick = () => send({ t: 'setTarget', value: +$('tMin').value });
   $('bSec').onclick = () => send({ t: 'setInterval', value: +$('tSec').value });
-  $('bFinish').onclick = () => { if (ask('End the game now?')) send({ t: 'finish' }); };
-  $('bRound').onclick = () => { if (askTwice('Start a new round? Everyone gets a fresh ticket and all numbers are cleared.')) send({ t: 'newRound' }); };
-  $('bReset').onclick = () => { if (askTwice('Reset EVERYTHING? All players will have to join again.')) send({ t: 'resetAll' }); };
+  $('bFinish').onclick = () => { if (ask('End this game now? Prizes nobody has won yet stay unawarded. Afterwards you can start the next game.')) send({ t: 'finish' }); };
+  $('bRound').onclick = () => { if (ask('Abandon this game and start a new one? Everyone gets a fresh ticket and the numbers are cleared. The winners so far are saved under "Earlier games".')) send({ t: 'newRound' }); };
+  $('bReset').onclick = () => { if (ask('Reset EVERYTHING? All players will have to join again.')) send({ t: 'resetAll' }); };
 
   // keep the host screen awake so spoken numbers never stop, and reconnect quickly after a signal drop
   let lock = null;

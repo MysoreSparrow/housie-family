@@ -7,8 +7,6 @@ const WebSocket = require('ws');
 const { validTicket, check, makeTicket } = require('../lib');
 
 const N = Number(process.argv[2] || 300);
-// start from a clean slate: a leftover state file from an earlier run would be restored by the server and skew the counts
-require('fs').rmSync(require('path').join(__dirname, '.simdata'), { recursive: true, force: true });
 const PORT = 3199;
 const PIN = '4321';
 const URL = `ws://localhost:${PORT}`;
@@ -18,8 +16,10 @@ const assert = (c, m) => { if (!c) { console.error('FAIL: ' + m); process.exitCo
 for (let i = 0; i < 20000; i++) assert(validTicket(makeTicket()), 'invalid ticket generated');
 console.log('20,000 generated tickets are all valid');
 
+const DIR = path.join(__dirname, '.simdata');
+require('fs').rmSync(DIR, { recursive: true, force: true }); // start clean: the server would otherwise restore the last run's game and guests
 const srv = spawn(process.execPath, [path.join(__dirname, '..', 'server.js')], {
-  env: { ...process.env, PORT, HOST_PIN: PIN, HOUSIE_FAST: '1', DATA_DIR: path.join(__dirname, '.simdata') }, stdio: ['ignore', 'pipe', 'inherit'],
+  env: { ...process.env, PORT, HOST_PIN: PIN, HOUSIE_FAST: '1', DATA_DIR: DIR }, stdio: ['ignore', 'pipe', 'inherit'],
 });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -34,7 +34,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
   // host
   let hostWs, hostState = null;
-  hostWs = await open((ws, m) => { if (m.t === 'state') hostState = m; });
+  hostWs = await open((ws, m) => { if (m.t === 'state') { hostState = m; if (m.phase === 'paused') setTimeout(() => ws.send(JSON.stringify({ t: 'unpause' })), 30); } }); // the game pauses after every prize; this host taps Resume at once
   hostWs.send(JSON.stringify({ t: 'hostAuth', pin: 'wrong' }));
   hostWs.send(JSON.stringify({ t: 'hostAuth', pin: PIN }));
 

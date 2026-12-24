@@ -2,13 +2,14 @@
 // Edge-case tests against a real server in fast mode. Run: node test/edge.js
 const { spawn } = require('child_process');
 const path = require('path');
+const fs = require('fs');
+const http = require('http');
 const WebSocket = require('ws');
 
-// start from a clean slate: a leftover state file from an earlier run would be restored by the server and skew the counts
-require('fs').rmSync(require('path').join(__dirname, '.edgedata'), { recursive: true, force: true });
-const PORT = 3198, PIN = '9876';
+const PORT = 3198, PIN = '9876', DIR = path.join(__dirname, '.edgedata');
+fs.rmSync(DIR, { recursive: true, force: true }); // start clean: the server would otherwise restore the guests saved by the last run
 const srv = spawn(process.execPath, [path.join(__dirname, '..', 'server.js')], {
-  env: { ...process.env, PORT, HOST_PIN: PIN, HOUSIE_FAST: '1', DATA_DIR: path.join(__dirname, '.edgedata') }, stdio: ['ignore', 'ignore', 'inherit'],
+  env: { ...process.env, PORT, HOST_PIN: PIN, HOUSIE_FAST: '1', DATA_DIR: DIR }, stdio: ['ignore', 'ignore', 'inherit'],
 });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let failed = 0;
@@ -43,6 +44,15 @@ function client() {
   a.send({ t: 'ping' }); await sleep(100);
   ok(a.last.pong, 'ping gets a pong');
 
+  // the preview card that WhatsApp shows needs absolute web addresses; the server fills in its own
+  const get = (p, headers = {}) => new Promise((res) => http.get({ port: PORT, path: p, headers }, (r) => { const bufs = []; r.on('data', (d) => bufs.push(d)); r.on('end', () => res({ status: r.statusCode, type: r.headers['content-type'], body: Buffer.concat(bufs) })); }).on('error', () => res({ status: 0, body: Buffer.alloc(0) })));
+  const pg = (await get('/', { host: 'games.example.org', 'x-forwarded-proto': 'https' })).body.toString();
+  ok(pg.includes('property="og:image" content="https://games.example.org/preview.jpg"') && !pg.includes('__ORIGIN__'), 'the shared-link preview carries the real https address');
+  const odd = (await get('/', { host: 'evil"><script>x</script>' })).body.toString();
+  ok(!odd.includes('<script>x') && !odd.includes('__ORIGIN__'), 'a strange Host header is never echoed into the page');
+  const img = await get('/preview.jpg');
+  ok(img.status === 200 && img.type === 'image/jpeg' && img.body.length > 20000 && img.body.length < 300000, 'the preview image is served as a JPEG of a sensible size');
+
   // join, same-name handling, reclaim
   a.send({ t: 'join', name: '  Anita  <b>' }); await sleep(150);
   ok(a.last.welcome && a.last.welcome.name === 'Anita b', 'name is trimmed and <> stripped');
@@ -59,6 +69,16 @@ function client() {
   empty.send({ t: 'join', name: '   ' }); await sleep(100);
   ok(empty.last.joinError, 'empty name is rejected');
 
+  ok(c2.last.state.players === 2, 'the state tells a new guest how many guests are here (for the waiting screen)');
+
+  // the host chooses which prizes this game has (before it starts)
+  host.send({ t: 'setPrizes', ids: ['early5', 'full2', 'corners'] }); await sleep(150);
+  ok(host.last.state.prizes.map((p) => p.id).join() === 'early5,corners', 'the second Full House is dropped when the first one is not in the game');
+  host.send({ t: 'setPrizes', ids: [] }); await sleep(100);
+  ok(host.last.state.prizes.length === 2, 'a game with no prizes at all is refused');
+  host.send({ t: 'setPrizes', ids: ['early5', 'top', 'full1'] }); await sleep(150);
+  ok(host.last.state.prizes.length === 3 && a.last.state.prizes.length === 3, 'players see the prizes the host picked');
+
   // claims before the game starts
   a.send({ t: 'claim', prize: 'early5' }); await sleep(100);
   ok(a.last.claimResult && !a.last.claimResult.ok, 'claim before start is rejected');
@@ -69,6 +89,10 @@ function client() {
   for (let i = 0; i < 40; i++) host.send({ t: 'callNow' });
   await sleep(400);
   ok(host.last.state.called.length === 40 && new Set(host.last.state.called).size === 40, '40 distinct numbers called');
+  host.send({ t: 'pause' }); await sleep(150);
+  ok(host.last.state.phase === 'paused', 'host can pause');
+  host.send({ t: 'unpause' }); await sleep(150);
+  ok(host.last.state.phase === 'running', 'host can resume after a pause');
   const late = await client();
   ok(late.last.hello.phase === 'running' && late.last.hello.called === 40, 'late joiner is told a game is already under way');
   late.send({ t: 'join', name: 'Latecomer' }); await sleep(150);
@@ -76,11 +100,6 @@ function client() {
   for (const prize of ['early5', 'top', 'full1']) {
     late.send({ t: 'claim', prize }); await sleep(2600);
     ok(late.last.claimResult && !late.last.claimResult.ok, `late joiner cannot claim ${prize} with numbers called before joining`);
-  }
-
-  for (const [u, needle] of [['/games', 'Games &amp; Fun'], ['/housie', 'Get my ticket'], ['/games.js', 'GAMES']]) {
-    const body = await new Promise((res) => require('http').get(`http://localhost:${PORT}${u}`, (r) => { let b = ''; r.on('data', (d) => (b += d)); r.on('end', () => res(r.statusCode === 200 ? b : '')); }));
-    ok(body.includes(needle), `${u} is served`);
   }
 
   ok(/still need \d+ more number/.test(late.last.claimResult.msg), 'a too-early claim says how many numbers are still needed');
@@ -106,12 +125,38 @@ function client() {
   host.send({ t: 'newRound' }); await sleep(300);
   ok(host.last.state.called.length === 0 && host.last.state.phase === 'lobby', 'new round clears numbers');
   ok(a.last.welcome.round === 2 && a.last.welcome.joinedAt === 0, 'players get a fresh ticket and joinedAt resets');
+  ok(host.last.state.prizes.length === 3, 'a new game keeps the prizes the host picked');
+  host.send({ t: 'setPrizes', ids: ['early5'] }); await sleep(150);
+  ok(host.last.state.prizes.length === 1, 'prizes can be changed between games');
+  host.send({ t: 'setPrizes', ids: ['early5', 'top', 'full1'] }); await sleep(100);
   host.send({ t: 'start' }); await sleep(100);
   host.send({ t: 'finish' }); await sleep(200);
   ok(host.last.state.event && host.last.state.event.seq > seqBefore, 'event numbers keep counting up after a new round');
   ok(host.last.state.phase === 'finished', 'host can end the game');
   a.send({ t: 'claim', prize: 'early5' }); await sleep(100);
   ok(!a.last.claimResult.ok, 'claims after the game ends are rejected');
+  host.send({ t: 'newRound' }); await sleep(300);
+  ok(host.last.state.phase === 'lobby' && a.last.welcome.round === 3, 'the host can start the next game straight after one ends');
+  await sleep(1700);
+  ok(host.last.host.history.length === 1 && host.last.host.history[0].numbers > 0, 'the game before is remembered in the host\'s "Earlier games"');
+
+  // the game stops after a prize so the host can announce it and hand over the gift, then carries on from the same place
+  host.send({ t: 'setPrizes', ids: ['early5', 'top', 'full1'] }); await sleep(100);
+  host.send({ t: 'setAuto', value: false }); host.send({ t: 'start' }); await sleep(300);
+  ok(host.last.state.phase === 'running' && host.last.state.pauseOnWin === true, 'pausing after each prize is on by default');
+  const mine = a.last.welcome.ticket.flat().filter(Boolean);
+  for (let i = 0; i < 90 && host.last.state.called.filter((n) => mine.includes(n)).length < 5; i++) { host.send({ t: 'callNow' }); await sleep(25); }
+  await sleep(700); // past the claim cooldown
+  a.send({ t: 'claim', prize: 'early5' }); await sleep(500);
+  ok(a.last.claimResult.ok, 'a valid claim wins the prize');
+  ok(host.last.state.phase === 'paused', 'the game pauses by itself once a prize is won');
+  const callsAtPause = host.last.state.called.length;
+  await sleep(300);
+  ok(host.last.state.called.length === callsAtPause, 'no numbers are called while the host hands over the gift');
+  host.send({ t: 'unpause' }); await sleep(250);
+  ok(host.last.state.phase === 'running' && host.last.state.called.length >= callsAtPause, 'the host resumes the same game, with every number kept');
+  host.send({ t: 'setPauseOnWin', value: false }); await sleep(100);
+  ok(host.last.state.pauseOnWin === false, 'the host can switch off pausing after each prize');
 
   // reset everything sends players back to the join screen
   host.send({ t: 'resetAll' }); await sleep(300);

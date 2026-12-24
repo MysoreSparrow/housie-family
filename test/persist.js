@@ -26,7 +26,6 @@ const client = () => new Promise((res) => { const c = { last: {}, ws: new WebSoc
   const good = p2.last.welcome && JSON.stringify(p2.last.welcome.ticket) === JSON.stringify(ticket)
     && JSON.stringify(p2.last.state.called) === JSON.stringify(called) && p2.last.state.phase === 'paused';
   console.log(good ? 'PASS after a crash: same ticket, same 12 numbers, game paused ready for the host to resume' : 'FAIL state not restored');
-  await new Promise((r) => { s.once('exit', r); s.kill(); }); // wait for the server to stop writing before deleting its data
-  fs.rmSync(DIR, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+  s.kill(); fs.rmSync(DIR, { recursive: true, force: true });
   process.exit(good ? 0 : 1);
 })();
