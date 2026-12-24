@@ -147,6 +147,7 @@
   }
 
   function showGame() {
+    const wasJoined = joined; // reconnects call this again; don't yank the screen back to the top each time a phone wakes up
     joined = true;
     $('join').classList.add('hidden');
     $('game').classList.remove('hidden');
@@ -155,7 +156,7 @@
     $('speakOn').checked = LS.get('housie.speak', false);
     $('bigText').checked = LS.get('housie.big', false);
     document.body.classList.toggle('big', $('bigText').checked);
-    window.scrollTo(0, 0);
+    if (!wasJoined) window.scrollTo(0, 0);
     keepAwake();
     if (S) { paintTop(); paintPrizes(); }
     if (!LS.get('housie.coach.' + token, false)) { LS.set('housie.coach.' + token, true); showHelp(true); }
